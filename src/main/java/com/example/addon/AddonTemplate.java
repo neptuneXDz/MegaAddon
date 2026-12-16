@@ -9,6 +9,8 @@ import com.example.addon.modules.PlayerBoxESP;
 import com.example.addon.modules.DroppedItemESP;
 import com.example.addon.modules.HostileMobESP;
 import com.example.addon.modules.PlayerAlarm;
+import com.example.addon.modules.ProjectileESP;
+import com.example.addon.modules.AnimalESP;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -36,6 +38,8 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new DroppedItemESP());
         Modules.get().add(new HostileMobESP());
         Modules.get().add(new PlayerAlarm());
+        Modules.get().add(new ProjectileESP());
+        Modules.get().add(new AnimalESP());
 
         // Commands
         Commands.add(new CommandExample());
