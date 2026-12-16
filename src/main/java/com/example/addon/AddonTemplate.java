@@ -6,6 +6,8 @@ import com.example.addon.modules.ModuleExample;
 import com.example.addon.modules.PlayerActivityAlert;
 import com.example.addon.modules.LodestoneCompassFinder;
 import com.example.addon.modules.PlayerBoxESP;
+import com.example.addon.modules.DroppedItemESP;
+import com.example.addon.modules.HostileMobESP;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -30,6 +32,8 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new PlayerActivityAlert());
         Modules.get().add(new LodestoneCompassFinder());
         Modules.get().add(new PlayerBoxESP());
+        Modules.get().add(new DroppedItemESP());
+        Modules.get().add(new HostileMobESP());
 
         // Commands
         Commands.add(new CommandExample());
