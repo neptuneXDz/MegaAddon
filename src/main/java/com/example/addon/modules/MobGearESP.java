@@ -9,6 +9,7 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
@@ -35,16 +36,11 @@ public class MobGearESP extends Module {
             if (!(entity instanceof LivingEntity living) || entity instanceof Player || !living.isAlive()) continue;
 
             boolean equipped = !living.getMainHandItem().isEmpty()
-                || !living.getOffhandItem().isEmpty();
-
-            if (!equipped) {
-                for (var stack : living.getArmorSlots()) {
-                    if (!stack.isEmpty()) {
-                        equipped = true;
-                        break;
-                    }
-                }
-            }
+                || !living.getOffhandItem().isEmpty()
+                || !living.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+                || !living.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+                || !living.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
+                || !living.getItemBySlot(EquipmentSlot.FEET).isEmpty();
 
             if (equipped) {
                 event.renderer.box(living.getBoundingBox(), color.get(), color.get(), ShapeMode.Both, 0);
