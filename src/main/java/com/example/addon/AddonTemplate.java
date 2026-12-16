@@ -11,6 +11,8 @@ import com.example.addon.modules.HostileMobESP;
 import com.example.addon.modules.PlayerAlarm;
 import com.example.addon.modules.ProjectileESP;
 import com.example.addon.modules.AnimalESP;
+import com.example.addon.modules.MobGearESP;
+import com.example.addon.modules.ArmorStandESP;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -40,6 +42,8 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new PlayerAlarm());
         Modules.get().add(new ProjectileESP());
         Modules.get().add(new AnimalESP());
+        Modules.get().add(new MobGearESP());
+        Modules.get().add(new ArmorStandESP());
 
         // Commands
         Commands.add(new CommandExample());
