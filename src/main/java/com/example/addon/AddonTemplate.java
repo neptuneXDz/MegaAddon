@@ -3,6 +3,20 @@ package com.example.addon;
 import com.example.addon.commands.CommandExample;
 import com.example.addon.hud.HudExample;
 import com.example.addon.modules.ModuleExample;
+import com.example.addon.modules.PlayerActivityAlert;
+import com.example.addon.modules.LodestoneCompassFinder;
+import com.example.addon.modules.PlayerBoxESP;
+import com.example.addon.modules.DroppedItemESP;
+import com.example.addon.modules.HostileMobESP;
+import com.example.addon.modules.PlayerAlarm;
+import com.example.addon.modules.ProjectileESP;
+import com.example.addon.modules.AnimalESP;
+import com.example.addon.modules.MobGearESP;
+import com.example.addon.modules.ArmorStandESP;
+import com.example.addon.modules.EndCrystalESP;
+import com.example.addon.modules.VillagerESP;
+import com.example.addon.modules.PrimedTntESP;
+import com.example.addon.modules.FallingBlockESP;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -24,6 +38,20 @@ public class AddonTemplate extends MeteorAddon {
 
         // Modules
         Modules.get().add(new ModuleExample());
+        Modules.get().add(new PlayerActivityAlert());
+        Modules.get().add(new LodestoneCompassFinder());
+        Modules.get().add(new PlayerBoxESP());
+        Modules.get().add(new DroppedItemESP());
+        Modules.get().add(new HostileMobESP());
+        Modules.get().add(new PlayerAlarm());
+        Modules.get().add(new ProjectileESP());
+        Modules.get().add(new AnimalESP());
+        Modules.get().add(new MobGearESP());
+        Modules.get().add(new ArmorStandESP());
+        Modules.get().add(new EndCrystalESP());
+        Modules.get().add(new VillagerESP());
+        Modules.get().add(new PrimedTntESP());
+        Modules.get().add(new FallingBlockESP());
 
         // Commands
         Commands.add(new CommandExample());
