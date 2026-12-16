@@ -5,6 +5,7 @@ import com.example.addon.hud.HudExample;
 import com.example.addon.modules.ModuleExample;
 import com.example.addon.modules.PlayerActivityAlert;
 import com.example.addon.modules.LodestoneCompassFinder;
+import com.example.addon.modules.PlayerBoxESP;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -28,6 +29,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new ModuleExample());
         Modules.get().add(new PlayerActivityAlert());
         Modules.get().add(new LodestoneCompassFinder());
+        Modules.get().add(new PlayerBoxESP());
 
         // Commands
         Commands.add(new CommandExample());
