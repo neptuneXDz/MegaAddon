@@ -9,7 +9,7 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.world.entity.npc.Villager;
+
 
 /** Highlights villagers currently loaded in the client world. */
 public class VillagerESP extends Module {
@@ -31,7 +31,7 @@ public class VillagerESP extends Module {
         if (mc.level == null) return;
 
         for (var entity : mc.level.entitiesForRendering()) {
-            if (!(entity instanceof Villager) || !entity.isAlive()) continue;
+            if (!entity.getType().toString().toLowerCase(java.util.Locale.ROOT).contains("villager") || !entity.isAlive()) continue;
             event.renderer.box(entity.getBoundingBox(), color.get(), color.get(), ShapeMode.Both, 0);
         }
     }
