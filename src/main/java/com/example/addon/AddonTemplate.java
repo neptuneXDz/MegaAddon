@@ -9,6 +9,10 @@ import com.example.addon.modules.AttackEffects;
 import com.example.addon.modules.AutoJump;
 import com.example.addon.modules.TargetStrafe;
 import com.example.addon.modules.UwU;
+import com.example.addon.modules.BaseFinder;
+import com.example.addon.modules.InfiniteElytra;
+import com.example.addon.modules.InfiniteTools;
+import com.example.addon.modules.KnockbackModifier;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -28,7 +32,7 @@ public class AddonTemplate extends MeteorAddon {
     public void onInitialize() {
         LOG.info("Initializing MegaAddon");
 
-        // Modules
+        // Existing modules
         Modules.get().add(new ModuleExample());
         Modules.get().add(new FancyChat());
         Modules.get().add(new Emotes());
@@ -36,6 +40,12 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new AutoJump());
         Modules.get().add(new TargetStrafe());
         Modules.get().add(new UwU());
+
+        // Trouser-Streak ports
+        Modules.get().add(new BaseFinder());
+        Modules.get().add(new InfiniteElytra());
+        Modules.get().add(new InfiniteTools());
+        Modules.get().add(new KnockbackModifier());
 
         // Commands
         Commands.add(new CommandExample());
