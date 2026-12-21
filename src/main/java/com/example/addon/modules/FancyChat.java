@@ -8,7 +8,6 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
 
 public class FancyChat extends Module {
-    private static final String ALPHABET = "abcdefghijklmnopqrstuvwxyz";
     private static final String[] STYLES = {
         "𝑎𝑏𝑐𝑑𝑒𝑓𝑔ℎ𝑖𝑗𝑘𝑙𝑚𝑛𝑜𝑝𝑞𝑟𝑠𝑡𝑢𝑣𝑤𝑥𝑦𝑧",
         "𝐚𝐛𝐜𝐝𝐞𝐟𝐠𝐡𝐢𝐣𝐤𝐥𝐦𝐧𝐨𝐩𝐪𝐫𝐬𝐭𝐮𝐯𝐰𝐱𝐲𝐳",
@@ -42,13 +41,7 @@ public class FancyChat extends Module {
             int index = lower >= 'a' && lower <= 'z' ? lower - 'a' : -1;
             if (index >= 0 && mapped.length == 26) {
                 int styled = mapped[index];
-                if (Character.isUpperCase(cp)) {
-                    // Mathematical alphabets have corresponding uppercase blocks for the common styles.
-                    String upper = new String(Character.toChars(styled)).toUpperCase(java.util.Locale.ROOT);
-                    result.append(upper);
-                } else {
-                    result.appendCodePoint(styled);
-                }
+                result.appendCodePoint(styled);
             } else {
                 result.appendCodePoint(cp);
             }
