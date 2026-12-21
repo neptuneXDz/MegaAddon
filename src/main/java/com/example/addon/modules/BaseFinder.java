@@ -13,7 +13,6 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -60,13 +59,13 @@ public class BaseFinder extends Module {
     private final Setting<List<Block>> blocks = sgGeneral.add(new BlockListSetting.Builder()
         .name("blocks-to-detect")
         .description("Block entities counted as possible signs of player activity.")
-        .defaultValue(List.of(
+        .defaultValue(
             Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.BARREL, Blocks.ENDER_CHEST,
             Blocks.SHULKER_BOX, Blocks.FURNACE, Blocks.BLAST_FURNACE, Blocks.SMOKER,
             Blocks.BREWING_STAND, Blocks.ENCHANTING_TABLE, Blocks.ANVIL,
             Blocks.CHIPPED_ANVIL, Blocks.DAMAGED_ANVIL, Blocks.HOPPER,
             Blocks.DISPENSER, Blocks.DROPPER, Blocks.BEACON
-        ))
+        )
         .build());
 
     private final Set<ChunkPos> detected = new HashSet<>();
@@ -100,7 +99,6 @@ public class BaseFinder extends Module {
 
         for (int x = playerChunkX - radius; x <= playerChunkX + radius; x++) {
             for (int z = playerChunkZ - radius; z <= playerChunkZ + radius; z++) {
-                // getChunk reads the client-side chunk cache; it does not request new chunks.
                 var chunk = mc.level.getChunk(x, z);
                 int matches = 0;
 
@@ -125,7 +123,7 @@ public class BaseFinder extends Module {
 
     @EventHandler
     private void onRender(Render3DEvent event) {
-        if (!renderChunks.get() || mc.player == null) return;
+        if (!renderChunks.get() || mc.player == null || mc.level == null) return;
         int minY = mc.level.getMinY();
         int maxY = mc.level.getMaxY();
         Color sides = new Color(255, 70, 70, 28);
