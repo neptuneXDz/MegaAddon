@@ -7,6 +7,7 @@ import com.example.addon.modules.FancyChat;
 import com.example.addon.modules.Emotes;
 import com.example.addon.modules.AttackEffects;
 import com.example.addon.modules.AutoJump;
+import com.example.addon.modules.TargetStrafe;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -32,6 +33,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new Emotes());
         Modules.get().add(new AttackEffects());
         Modules.get().add(new AutoJump());
+        Modules.get().add(new TargetStrafe());
 
         // Commands
         Commands.add(new CommandExample());
