@@ -39,7 +39,7 @@ public class AutoJump extends Module {
         if (!mc.player.onGround()) return;
 
         double jumpVelocity = 0.40123128;
-        var jumpBoost = mc.player.getEffect(MobEffects.JUMP);
+        var jumpBoost = mc.player.getEffect(MobEffects.JUMP_BOOST);
         if (jumpBoost != null) jumpVelocity += (jumpBoost.getAmplifier() + 1) * 0.1;
 
         mc.player.jumpFromGround();
