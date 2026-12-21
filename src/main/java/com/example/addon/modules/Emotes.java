@@ -52,6 +52,7 @@ public class Emotes extends Module {
         Map.entry(":disc:", "💿"),
         Map.entry(":film:", "📽"),
         Map.entry(":money:", "💰"),
+        Map.entry(":$:", "💰"),
         Map.entry(":pin:", "📌"),
         Map.entry(":shears:", "✂"),
         Map.entry(":scissors:", "✂"),
