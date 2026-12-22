@@ -4,7 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "ExampleMixin",
-    "CapeLayerMixin"
+    "CapeLayerMixin",
+    "AbstractClientPlayerCapeMixin"
   ],
   "injectors": {
     "defaultRequire": 1
