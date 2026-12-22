@@ -78,7 +78,7 @@ public class AutoStunSlam extends Module {
         if (phase == 1) {
             if (!mc.player.getInventory().getItem(axeSlot).is(ItemTags.AXES)) { restoreSlot(); clear(); return; }
             mc.gameMode.attack(mc.player, target);
-            mc.gameMode.swing(InteractionHand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND);
             mc.player.getInventory().setSelectedSlot(maceSlot);
             phase = 2;
             waitTicks = 1;
@@ -86,7 +86,7 @@ public class AutoStunSlam extends Module {
             if (!mc.player.getInventory().getItem(maceSlot).is(Items.MACE)) { restoreSlot(); clear(); return; }
             if (requireFalling.get() && !MaceItem.canSmashAttack(mc.player)) { restoreSlot(); clear(); return; }
             mc.gameMode.attack(mc.player, target);
-            mc.gameMode.swing(InteractionHand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND);
             restoreSlot();
             clear();
         }
