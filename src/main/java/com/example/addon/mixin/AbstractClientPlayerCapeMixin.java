@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import static meteordevelopment.MeteorClient.mc;
+import meteordevelopment.meteorclient.MeteorClient;
 
 @Mixin(AbstractClientPlayer.class)
 public abstract class AbstractClientPlayerCapeMixin extends Entity {
@@ -28,7 +28,7 @@ public abstract class AbstractClientPlayerCapeMixin extends Entity {
     private void megaaddon$applyCape(CallbackInfoReturnable<PlayerSkin> cir) {
         Cape module = Modules.get().get(Cape.class);
         if (module == null || !module.isActive()) return;
-        if (!getUUID().equals(mc.getUser().getProfileId())) return;
+        if (!getUUID().equals(MeteorClient.mc.getUser().getProfileId())) return;
 
         PlayerSkin original = cir.getReturnValue();
         if (original == null) return;
