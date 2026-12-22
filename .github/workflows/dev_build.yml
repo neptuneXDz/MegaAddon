@@ -29,6 +29,7 @@ jobs:
           git -C /tmp/kawaii-cape-assets sparse-checkout set src/main/resources/assets/kawaii-addon/cape
           mkdir -p src/main/resources/assets/megaaddon/cape
           cp /tmp/kawaii-cape-assets/src/main/resources/assets/kawaii-addon/cape/*.png src/main/resources/assets/megaaddon/cape/
+          test "$(find src/main/resources/assets/megaaddon/cape -maxdepth 1 -name '*.png' | wc -l)" -eq 13
 
       - name: Build with Gradle
         run: ./gradlew build
