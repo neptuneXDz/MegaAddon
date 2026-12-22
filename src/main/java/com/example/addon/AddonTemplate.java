@@ -16,6 +16,7 @@ import com.example.addon.modules.KnockbackModifier;
 import com.example.addon.modules.ChunkBorders;
 import com.example.addon.modules.ShieldSwap;
 import com.example.addon.modules.SpawnerEsp;
+import com.example.addon.modules.BundleCopy;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -52,6 +53,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new ChunkBorders());
         Modules.get().add(new ShieldSwap());
         Modules.get().add(new SpawnerEsp());
+        Modules.get().add(new BundleCopy());
 
         // Commands
         Commands.add(new CommandExample());
