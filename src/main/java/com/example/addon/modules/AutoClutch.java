@@ -58,7 +58,7 @@ public class AutoClutch extends Module {
         mc.player.getInventory().setSelectedSlot(bucketSlot);
         var result = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
         if (result.consumesAction()) {
-            mc.gameMode.swing(InteractionHand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND);
             attempted = true;
         } else {
             mc.player.getInventory().setSelectedSlot(previous);
