@@ -22,6 +22,10 @@ import com.example.addon.modules.Perfect180;
 import com.example.addon.modules.MaceAura;
 import com.example.addon.modules.ElytraTarget;
 import com.example.addon.modules.AntiInvis;
+import com.example.addon.modules.AutoStunSlam;
+import com.example.addon.modules.AutoClutch;
+import com.example.addon.modules.ChestStealer;
+import com.example.addon.modules.EnchantPredictor;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -64,6 +68,10 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new MaceAura());
         Modules.get().add(new ElytraTarget());
         Modules.get().add(new AntiInvis());
+        Modules.get().add(new AutoStunSlam());
+        Modules.get().add(new AutoClutch());
+        Modules.get().add(new ChestStealer());
+        Modules.get().add(new EnchantPredictor());
 
         // Commands
         Commands.add(new CommandExample());
