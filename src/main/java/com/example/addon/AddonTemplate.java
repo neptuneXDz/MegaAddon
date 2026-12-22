@@ -19,6 +19,9 @@ import com.example.addon.modules.SpawnerEsp;
 import com.example.addon.modules.BundleCopy;
 import com.example.addon.modules.Cape;
 import com.example.addon.modules.Perfect180;
+import com.example.addon.modules.MaceAura;
+import com.example.addon.modules.ElytraTarget;
+import com.example.addon.modules.AntiInvis;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -58,6 +61,9 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new BundleCopy());
         Modules.get().add(new Cape());
         Modules.get().add(new Perfect180());
+        Modules.get().add(new MaceAura());
+        Modules.get().add(new ElytraTarget());
+        Modules.get().add(new AntiInvis());
 
         // Commands
         Commands.add(new CommandExample());
