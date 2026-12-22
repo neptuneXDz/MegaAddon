@@ -23,6 +23,13 @@ jobs:
           distribution: 'temurin'
           java-version: 25
 
+      - name: Fetch cape textures
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/kawaiiaddon/kawaii-addon-_V2-real.git /tmp/kawaii-cape-assets
+          git -C /tmp/kawaii-cape-assets sparse-checkout set src/main/resources/assets/kawaii-addon/cape
+          mkdir -p src/main/resources/assets/megaaddon/cape
+          cp /tmp/kawaii-cape-assets/src/main/resources/assets/kawaii-addon/cape/*.png src/main/resources/assets/megaaddon/cape/
+
       - name: Build with Gradle
         run: ./gradlew build
 
