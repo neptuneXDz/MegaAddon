@@ -20,7 +20,7 @@ public class Cape extends Module {
     }
 
     public enum Capes {
-        kawaii, cat, idk, turtle, hutao, vape, RETRO, h0rny, astolfo, RusherHack, phobos, Shoreline, future, RGB
+        kawaii, cat, idk, turtle, hutao, vape, RETRO, h0rny, astolfo, RusherHack, phobos, Shoreline, future, Custom1, Custom2, Custom3, RGB
     }
 
     public final Setting<Double> speed = sgGeneral.add(new DoubleSetting.Builder()
