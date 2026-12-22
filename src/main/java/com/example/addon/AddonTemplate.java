@@ -18,6 +18,7 @@ import com.example.addon.modules.ShieldSwap;
 import com.example.addon.modules.SpawnerEsp;
 import com.example.addon.modules.BundleCopy;
 import com.example.addon.modules.Cape;
+import com.example.addon.modules.Perfect180;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -56,6 +57,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new SpawnerEsp());
         Modules.get().add(new BundleCopy());
         Modules.get().add(new Cape());
+        Modules.get().add(new Perfect180());
 
         // Commands
         Commands.add(new CommandExample());
