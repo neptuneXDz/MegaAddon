@@ -28,7 +28,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -280,9 +280,12 @@ public class SpawnerEsp extends Module {
                 continue;
 
             String monster = null;
-
-            if (spawner.getSpawner().nextSpawnData != null && spawner.getSpawner().nextSpawnData.getEntityToSpawn().get("id") != null)
-                monster = spawner.getSpawner().nextSpawnData.getEntityToSpawn().get("id").toString();
+            // BaseSpawner's spawn-data field is private in current Minecraft.
+            // Use the public display-entity accessor to read the configured mob.
+            var displayEntity = spawner.getSpawner().getOrCreateDisplayEntity(mc.level, pos);
+            if (displayEntity != null) {
+                monster = net.minecraft.world.entity.EntityType.getKey(displayEntity.getType()).toString();
+            }
 
             if (monster != null) {
                 positions.add(pos);
