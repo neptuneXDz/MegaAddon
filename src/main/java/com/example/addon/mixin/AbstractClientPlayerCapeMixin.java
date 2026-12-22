@@ -33,16 +33,21 @@ public abstract class AbstractClientPlayerCapeMixin extends Entity {
         PlayerSkin original = cir.getReturnValue();
         if (original == null) return;
 
-        Identifier id = megaaddon$getCapeId(module);
-        if (id == null) return;
+        ClientAsset.Texture cape = megaaddon$getCapeAsset(module, original);
+        if (cape == null) return;
 
-        ClientAsset.Texture cape = new ClientAsset.ResourceTexture(id, id);
-        cir.setReturnValue(new PlayerSkin(original.body(), cape, original.elytra(), original.model(), original.secure()));
+        cir.setReturnValue(new PlayerSkin(
+            original.body(),
+            cape,
+            original.elytra(),
+            original.model(),
+            original.secure()
+        ));
     }
 
     @Unique
-    private Identifier megaaddon$getCapeId(Cape module) {
-        return switch (module.capes.get()) {
+    private ClientAsset.Texture megaaddon$getCapeAsset(Cape module, PlayerSkin original) {
+        Identifier id = switch (module.capes.get()) {
             case kawaii -> Identifier.fromNamespaceAndPath("megaaddon", "cape/kawaii.png");
             case cat -> Identifier.fromNamespaceAndPath("megaaddon", "cape/cat.png");
             case idk -> Identifier.fromNamespaceAndPath("megaaddon", "cape/idk.png");
@@ -60,6 +65,10 @@ public abstract class AbstractClientPlayerCapeMixin extends Entity {
                 RainbowCapeTexture.init();
                 yield RainbowCapeTexture.ID;
             }
+            default -> null;
         };
+
+        if (id == null) return original.cape();
+        return new ClientAsset.ResourceTexture(id, id);
     }
 }
