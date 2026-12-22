@@ -44,7 +44,7 @@ public class MaceAura extends Module {
     @EventHandler
     private void onTick(TickEvent.Pre event) {
         if (mc.player == null || mc.level == null) return;
-        target = TargetUtils.get(entity -> {
+        target = (LivingEntity) TargetUtils.get(entity -> {
             if (!(entity instanceof LivingEntity living) || entity == mc.player || !living.isAlive()) return false;
             if (!PlayerUtils.isWithin(entity, radius.get())) return false;
             if (entity instanceof Player player) return targetPlayers.get() && (targetFriends.get() || meteordevelopment.meteorclient.systems.friends.Friends.get().shouldAttack(player));
