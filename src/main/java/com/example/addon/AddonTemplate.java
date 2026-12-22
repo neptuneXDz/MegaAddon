@@ -13,6 +13,9 @@ import com.example.addon.modules.BaseFinder;
 import com.example.addon.modules.InfiniteElytra;
 import com.example.addon.modules.InfiniteTools;
 import com.example.addon.modules.KnockbackModifier;
+import com.example.addon.modules.ChunkBorders;
+import com.example.addon.modules.ShieldSwap;
+import com.example.addon.modules.SpawnerEsp;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -46,6 +49,9 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new InfiniteElytra());
         Modules.get().add(new InfiniteTools());
         Modules.get().add(new KnockbackModifier());
+        Modules.get().add(new ChunkBorders());
+        Modules.get().add(new ShieldSwap());
+        Modules.get().add(new SpawnerEsp());
 
         // Commands
         Commands.add(new CommandExample());
