@@ -1,6 +1,8 @@
 package com.example.addon.modules;
 
 import com.example.addon.AddonTemplate;
+import meteordevelopment.meteorclient.events.world.TickEvent;
+import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -17,8 +19,8 @@ public class EventlessFly extends Module {
         super(AddonTemplate.CATEGORY, "eventless-fly", "Client-side free movement driven directly by player velocity.");
     }
 
-    @Override
-    public void onTick() {
+    @EventHandler
+    private void onTick(TickEvent.Post event) {
         if (mc.player == null || mc.level == null) return;
 
         double forward = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
