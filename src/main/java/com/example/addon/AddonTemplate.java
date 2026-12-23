@@ -57,7 +57,7 @@ public class AddonTemplate extends MeteorAddon {
     public void onInitialize() {
         LOG.info("Initializing MegaAddon");
         // Register Orbit lambda access for the imported Orbiter event listeners.
-        MeteorClient.EVENT_BUS.registerLambdaFactory("orbiter", (lookup, klass) -> lookup);
+        MeteorClient.EVENT_BUS.registerLambdaFactory("orbiter", (lookup, klass) -> (java.lang.invoke.MethodHandles.Lookup) lookup.invoke(null, klass, java.lang.invoke.MethodHandles.lookup()));
         CombatEngine.get().init();
 
         // Existing modules
