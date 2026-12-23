@@ -27,6 +27,7 @@ import com.example.addon.modules.NoTextureRotation;
 import com.example.addon.modules.EventlessFly;
 import com.example.addon.modules.UiUtils;
 import com.example.addon.modules.ChestTracker;
+import com.example.addon.modules.AreaTools;
 import orbiter.modules.misc.AntiStaff;
 import orbiter.modules.misc.EnchCracker;
 import orbiter.modules.misc.ItemStealer;
@@ -94,6 +95,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new EventlessFly());
         Modules.get().add(new UiUtils());
         Modules.get().add(new ChestTracker());
+        Modules.get().add(new AreaTools());
 
         // Commands
         Commands.add(new CommandExample());
