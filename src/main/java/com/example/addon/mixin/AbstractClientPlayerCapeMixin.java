@@ -61,9 +61,9 @@ public abstract class AbstractClientPlayerCapeMixin extends Entity {
             case phobos -> Identifier.fromNamespaceAndPath("megaaddon", "cape/phobos.png");
             case Shoreline -> Identifier.fromNamespaceAndPath("megaaddon", "cape/shoreline.png");
             case future -> Identifier.fromNamespaceAndPath("megaaddon", "cape/future.png");
-            case Custom1 -> Identifier.fromNamespaceAndPath("megaaddon", "cape/My Cape.png");
-            case Custom2 -> Identifier.fromNamespaceAndPath("megaaddon", "cape/SkinMC-Cape-148781.png");
-            case Custom3 -> Identifier.fromNamespaceAndPath("megaaddon", "cape/SkinMC-Cape-160911.png");
+            case Custom1 -> Identifier.fromNamespaceAndPath("megaaddon", "cape/custom1.png");
+            case Custom2 -> Identifier.fromNamespaceAndPath("megaaddon", "cape/custom2.png");
+            case Custom3 -> Identifier.fromNamespaceAndPath("megaaddon", "cape/custom3.png");
             case RGB -> {
                 RainbowCapeTexture.init();
                 yield RainbowCapeTexture.ID;
