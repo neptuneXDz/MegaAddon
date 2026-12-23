@@ -89,6 +89,7 @@ public class AreaTools extends Module {
     private final List<BlockPos> pendingBlocks = new ArrayList<>();
     private BlockPos activeTarget;
     private boolean autoDigPrepared;
+    private boolean areaTooLarge;
 
     public AreaTools() {
         super(AddonTemplate.CATEGORY, "area-tools",
@@ -102,6 +103,7 @@ public class AreaTools extends Module {
         pendingBlocks.clear();
         activeTarget = null;
         autoDigPrepared = false;
+        areaTooLarge = false;
         selectArea.set(true);
         message("Right-click the first corner, then left-click the second corner.");
     }
@@ -145,6 +147,7 @@ public class AreaTools extends Module {
         pendingBlocks.clear();
         activeTarget = null;
         autoDigPrepared = false;
+        areaTooLarge = false;
         message("Area selected: " + dimensions() + " blocks. Mode: " + mode.get() + ".");
         if (mode.get() == Mode.AutoDig) prepareAutoDig();
         else message("Grief Detection is monitoring block changes in this area.");
@@ -173,6 +176,7 @@ public class AreaTools extends Module {
     private void onTick(TickEvent.Pre event) {
         if (mode.get() != Mode.AutoDig || !hasSelection() || mc.player == null || mc.level == null) return;
         if (!autoDigPrepared) prepareAutoDig();
+        if (areaTooLarge) return;
         if (pendingBlocks.isEmpty()) {
             message("Auto Dig finished: no remaining breakable blocks in the selected area.");
             toggle();
@@ -250,8 +254,8 @@ public class AreaTools extends Module {
 
         long volume = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
         if (volume > maxAreaBlocks.get()) {
-            message("Selected area contains " + volume + " blocks; maximum-area-blocks is " + maxAreaBlocks.get() + ".");
-            autoDigPrepared = false;
+            message("Selected area contains " + volume + " blocks; maximum-area-blocks is " + maxAreaBlocks.get() + ". Increase the limit or select a smaller area.");
+            areaTooLarge = true;
             return;
         }
 
