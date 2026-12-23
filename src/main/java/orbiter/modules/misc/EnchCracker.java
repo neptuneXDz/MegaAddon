@@ -62,9 +62,9 @@ public class EnchCracker extends Module {
     private final Setting<Integer> fullScanThreads = sgGeneral.add(new IntSetting.Builder()
             .name("full-scan-threads")
             .description("Worker threads for the rare full 2^32 scan fallback.")
-            .defaultValue(3)
+            .defaultValue(1)
             .min(1)
-            .sliderRange(1, 8)
+            .sliderRange(1, 4)
             .build());
 
     private final Setting<Boolean> autoFullScan = sgGeneral.add(new BoolSetting.Builder()
