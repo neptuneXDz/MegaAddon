@@ -38,6 +38,7 @@ import orbiter.commands.GivePresetItemsCommand;
 import orbiter.commands.ItemStealerCommand;
 import orbiter.systems.combat.CombatEngine;
 import com.mojang.logging.LogUtils;
+import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
 import meteordevelopment.meteorclient.commands.Commands;
@@ -55,6 +56,8 @@ public class AddonTemplate extends MeteorAddon {
     @Override
     public void onInitialize() {
         LOG.info("Initializing MegaAddon");
+        // Register Orbit lambda access for the imported Orbiter event listeners.
+        MeteorClient.EVENT_BUS.registerLambdaFactory("orbiter", (lookup, klass) -> lookup);
         CombatEngine.get().init();
 
         // Existing modules
