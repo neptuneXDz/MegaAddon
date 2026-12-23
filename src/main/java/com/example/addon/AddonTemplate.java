@@ -22,14 +22,21 @@ import com.example.addon.modules.Perfect180;
 import com.example.addon.modules.MaceAura;
 import com.example.addon.modules.ElytraTarget;
 import com.example.addon.modules.AntiInvis;
-import com.example.addon.modules.AutoStunSlam;
-import com.example.addon.modules.AutoClutch;
 import com.example.addon.modules.ChestStealer;
-import com.example.addon.modules.EnchantPredictor;
 import com.example.addon.modules.NoTextureRotation;
 import com.example.addon.modules.EventlessFly;
 import com.example.addon.modules.UiUtils;
 import com.example.addon.modules.ChestTracker;
+import orbiter.modules.misc.AntiStaff;
+import orbiter.modules.misc.EnchCracker;
+import orbiter.modules.misc.ItemStealer;
+import orbiter.modules.world.WorldDownloader;
+import orbiter.modules.combat.MaceAssist;
+import orbiter.modules.movement.AutoClutch;
+import orbiter.commands.EnchCrackCommand;
+import orbiter.commands.GivePresetItemsCommand;
+import orbiter.commands.ItemStealerCommand;
+import orbiter.systems.combat.CombatEngine;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -48,6 +55,7 @@ public class AddonTemplate extends MeteorAddon {
     @Override
     public void onInitialize() {
         LOG.info("Initializing MegaAddon");
+        CombatEngine.get().init();
 
         // Existing modules
         Modules.get().add(new ModuleExample());
@@ -72,10 +80,13 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new MaceAura());
         Modules.get().add(new ElytraTarget());
         Modules.get().add(new AntiInvis());
-        Modules.get().add(new AutoStunSlam());
+        Modules.get().add(new MaceAssist());
         Modules.get().add(new AutoClutch());
+        Modules.get().add(new AntiStaff());
+        Modules.get().add(new ItemStealer());
+        Modules.get().add(new EnchCracker());
+        Modules.get().add(new WorldDownloader());
         Modules.get().add(new ChestStealer());
-        Modules.get().add(new EnchantPredictor());
         Modules.get().add(new NoTextureRotation());
         Modules.get().add(new EventlessFly());
         Modules.get().add(new UiUtils());
@@ -83,6 +94,9 @@ public class AddonTemplate extends MeteorAddon {
 
         // Commands
         Commands.add(new CommandExample());
+        Commands.add(new EnchCrackCommand());
+        Commands.add(new GivePresetItemsCommand());
+        Commands.add(new ItemStealerCommand());
 
         // HUD
         Hud.get().register(HudExample.INFO);
