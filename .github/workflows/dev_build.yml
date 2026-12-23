@@ -30,6 +30,9 @@ jobs:
           mkdir -p src/main/resources/assets/megaaddon/cape
           cp /tmp/kawaii-cape-assets/src/main/resources/assets/kawaii-addon/cape/*.png src/main/resources/assets/megaaddon/cape/
           test "$(find src/main/resources/assets/megaaddon/cape -maxdepth 1 -name '*.png' | wc -l)" -eq 16
+          cp "src/main/resources/assets/megaaddon/cape/My Cape.png" src/main/resources/assets/megaaddon/cape/custom1.png
+          cp src/main/resources/assets/megaaddon/cape/SkinMC-Cape-148781.png src/main/resources/assets/megaaddon/cape/custom2.png
+          cp src/main/resources/assets/megaaddon/cape/SkinMC-Cape-160911.png src/main/resources/assets/megaaddon/cape/custom3.png
 
       - name: Build with Gradle
         run: ./gradlew build
