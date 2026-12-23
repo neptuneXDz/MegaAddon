@@ -7,7 +7,9 @@
     "CapeLayerMixin",
     "AbstractClientPlayerCapeMixin",
     "AntiInvisMixin",
-    "NoTextureRotationMixin"
+    "NoTextureRotationMixin",
+    "HandledScreenAccessor",
+    "EnchantTableUseMixin"
   ],
   "injectors": {
     "defaultRequire": 1
