@@ -6,7 +6,8 @@
     "ExampleMixin",
     "CapeLayerMixin",
     "AbstractClientPlayerCapeMixin",
-    "AntiInvisMixin"
+    "AntiInvisMixin",
+    "NoTextureRotationMixin"
   ],
   "injectors": {
     "defaultRequire": 1
