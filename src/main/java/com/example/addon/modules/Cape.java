@@ -3,6 +3,10 @@ package com.example.addon.modules;
 import com.example.addon.AddonTemplate;
 import com.example.addon.util.RainbowCapeTexture;
 import meteordevelopment.meteorclient.events.world.TickEvent;
+import meteordevelopment.meteorclient.gui.GuiTheme;
+import meteordevelopment.meteorclient.gui.widgets.WWidget;
+import meteordevelopment.meteorclient.gui.widgets.containers.WView;
+import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
@@ -11,7 +15,9 @@ public class Cape extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     public final Setting<Capes> capes = sgGeneral.add(new EnumSetting.Builder<Capes>()
         .name("Cape")
+        .description("Selected cape. Use the scrollable list below to change it.")
         .defaultValue(Capes.kawaii)
+        .visible(() -> false)
         .build()
     );
 
@@ -50,6 +56,22 @@ public class Cape extends Module {
         .visible(() -> capes.get() == Capes.RGB)
         .build()
     );
+
+
+    @Override
+    public WWidget getWidget(GuiTheme theme) {
+        WView view = theme.view();
+        view.maxHeight = theme.scale(180);
+        view.scrollOnlyWhenMouseOver = true;
+
+        for (Capes cape : Capes.values()) {
+            WButton button = view.add(theme.button(cape.toString())).expandX().widget();
+            button.action = () -> capes.set(cape);
+            button.tooltip = cape == capes.get() ? "Currently selected" : "Select " + cape;
+        }
+
+        return view;
+    }
 
     @EventHandler
     private void onTick(TickEvent.Post ignoredEvent) {
