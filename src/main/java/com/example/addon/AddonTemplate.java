@@ -26,6 +26,10 @@ import com.example.addon.modules.AutoStunSlam;
 import com.example.addon.modules.AutoClutch;
 import com.example.addon.modules.ChestStealer;
 import com.example.addon.modules.EnchantPredictor;
+import com.example.addon.modules.NoTextureRotation;
+import com.example.addon.modules.EventlessFly;
+import com.example.addon.modules.UiUtils;
+import com.example.addon.modules.ChestTracker;
 import com.mojang.logging.LogUtils;
 import meteordevelopment.meteorclient.addons.GithubRepo;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
@@ -72,6 +76,10 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new AutoClutch());
         Modules.get().add(new ChestStealer());
         Modules.get().add(new EnchantPredictor());
+        Modules.get().add(new NoTextureRotation());
+        Modules.get().add(new EventlessFly());
+        Modules.get().add(new UiUtils());
+        Modules.get().add(new ChestTracker());
 
         // Commands
         Commands.add(new CommandExample());
