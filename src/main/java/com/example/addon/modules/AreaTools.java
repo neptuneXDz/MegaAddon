@@ -93,7 +93,7 @@ public class AreaTools extends Module {
 
     public AreaTools() {
         super(AddonTemplate.CATEGORY, "area-tools",
-            "Selects a cuboid for automatic mining or client-side block-change detection.");
+            "Selects a cuboid for automatic mining or detecting block placements and breaks.");
     }
 
     @Override
@@ -150,7 +150,7 @@ public class AreaTools extends Module {
         areaTooLarge = false;
         message("Area selected: " + dimensions() + " blocks. Mode: " + mode.get() + ".");
         if (mode.get() == Mode.AutoDig) prepareAutoDig();
-        else message("Grief Detection is monitoring block changes in this area.");
+        else message("Grief Detection is monitoring block placements and breaks in this area.");
     }
 
     @EventHandler
@@ -162,10 +162,8 @@ public class AreaTools extends Module {
             action = "placed " + event.newState.getBlock().getName().getString();
         } else if (!event.oldState.isAir() && event.newState.isAir()) {
             action = "broke " + event.oldState.getBlock().getName().getString();
-        } else if (!event.oldState.equals(event.newState)) {
-            action = "changed " + event.oldState.getBlock().getName().getString()
-                + " to " + event.newState.getBlock().getName().getString();
         } else {
+            // Ignore non-placement/break state updates such as doors, crops, switches and containers.
             return;
         }
 
