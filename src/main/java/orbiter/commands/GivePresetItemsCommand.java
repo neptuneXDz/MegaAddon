@@ -99,7 +99,7 @@ public class GivePresetItemsCommand extends Command {
     private static final int GOD_KIT_POTIONS = 7;
 
     public GivePresetItemsCommand() {
-        super("givepresetitems", "Gives preset items using the server \/give command.", "gpi");
+        super("givepresetitems", "Gives preset items using the server /give command.", "gpi");
         registerAll();
     }
 
