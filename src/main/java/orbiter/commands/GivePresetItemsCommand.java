@@ -31,6 +31,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.Potions;
@@ -59,7 +61,7 @@ public class GivePresetItemsCommand extends Command {
     private static final SimpleCommandExceptionType NOT_IN_CREATIVE =
             new SimpleCommandExceptionType(Component.literal("You must be in creative mode to use this."));
     private static final Pattern PLAYER_NAME_PATTERN = Pattern.compile("^[A-Za-z0-9_]{3,16}$");
-    private static final int ALL_BATCH_SIZE = 27;
+    private static final int ALL_BATCH_SIZE = 5;
     private static int allBatchIndex = 0;
 
     private record Preset(String name, String desc, Supplier<ItemStack> creator) {}
@@ -97,7 +99,7 @@ public class GivePresetItemsCommand extends Command {
     private static final int GOD_KIT_POTIONS = 7;
 
     public GivePresetItemsCommand() {
-        super("givepresetitems", "Gives OP items through the creative slot packet.", "gpi");
+        super("givepresetitems", "Gives preset items using the server \/give command.", "gpi");
         registerAll();
     }
 
@@ -1365,34 +1367,40 @@ public class GivePresetItemsCommand extends Command {
     }
 
     private void ensureCreative() throws CommandSyntaxException {
-        if (mc.player == null || mc.getConnection() == null || !mc.player.getAbilities().instabuild) {
+        if (mc.player == null || mc.getConnection() == null) {
             throw NOT_IN_CREATIVE.create();
         }
     }
 
     private void giveItem(ItemStack item) {
-        if (mc.player == null || mc.getConnection() == null) return;
-        int selected = mc.player.getInventory().getSelectedSlot();
-        int slot = -1;
-        for (int i = 0; i < 9; i++) {
-            int hotbar = (selected + i) % 9;
-            if (mc.player.getInventory().getItem(hotbar).isEmpty()) {
-                slot = 36 + hotbar;
-                break;
+        if (mc.player == null || mc.getConnection() == null || mc.level == null || item == null || item.isEmpty()) return;
+
+        try {
+            Tag encoded = ItemStack.CODEC.encodeStart(NbtOps.INSTANCE, item).getOrThrow();
+            if (!(encoded instanceof CompoundTag stackTag)) {
+                error("Could not encode preset item for the server.");
+                return;
             }
-        }
-        if (slot < 0) {
-            for (int i = 9; i < 36; i++) {
-                if (mc.player.getInventory().getItem(i).isEmpty()) {
-                    slot = i;
-                    break;
+
+            String itemId = BuiltInRegistries.ITEM.getKey(item.getItem()).toString();
+            StringBuilder command = new StringBuilder("give @s ").append(itemId);
+            CompoundTag components = stackTag.getCompound("components").orElseGet(CompoundTag::new);
+            if (!components.isEmpty()) {
+                command.append('[');
+                boolean first = true;
+                for (String key : components.getAllKeys()) {
+                    Tag value = components.get(key);
+                    if (value == null) continue;
+                    if (!first) command.append(',');
+                    command.append(key).append('=').append(value);
+                    first = false;
                 }
+                command.append(']');
             }
-        }
-        if (slot < 0) slot = 36 + selected;
-        mc.getConnection().send(new ServerboundSetCreativeModeSlotPacket(slot, item));
-        if (mc.player.containerMenu == mc.player.inventoryMenu && slot < mc.player.inventoryMenu.slots.size()) {
-            mc.player.inventoryMenu.getSlot(slot).set(item);
+            command.append(' ').append(item.getCount());
+            mc.getConnection().sendCommand(command.toString());
+        } catch (Exception e) {
+            error("Failed to encode preset item: " + e.getMessage());
         }
     }
 
