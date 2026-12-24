@@ -36,6 +36,9 @@ public class ElytraTarget extends Module {
     private final Setting<Integer> leadTicks = sgGeneral.add(new IntSetting.Builder()
         .name("target-prediction").description("Aim ahead of moving targets by this many ticks.").defaultValue(5).range(0, 20).sliderRange(0, 20).build());
 
+    private final Setting<Double> steeringStrength = sgGeneral.add(new DoubleSetting.Builder()
+        .name("steering-strength").description("How strongly ElytraTarget bends your flight velocity toward the target.").defaultValue(0.22).range(0.05, 0.60).sliderRange(0.05, 0.60).build());
+
     private final Setting<Boolean> maceOnApproach = sgGeneral.add(new BoolSetting.Builder()
         .name("mace-on-approach").description("Switch to a hotbar mace and attack when close to the pursued player.").defaultValue(true).build());
     private final Setting<Double> maceRange = sgGeneral.add(new DoubleSetting.Builder()
@@ -86,6 +89,7 @@ public class ElytraTarget extends Module {
         }
 
         restoreSelectedSlot();
+        steerTowardTarget(target);
         aimTowardPredictedTarget(target);
 
         if ((!useRaycast.get() || PlayerUtils.canSeeEntity(target)) && ++ticks >= interval.get()) {
@@ -120,10 +124,30 @@ public class ElytraTarget extends Module {
         return bestTarget;
     }
 
-    private void aimTowardPredictedTarget(Player target) {
-        Vec3 predicted = target.getBoundingBox().getCenter()
+    private Vec3 predictedTargetPosition(Player target) {
+        return target.getBoundingBox().getCenter()
             .add(target.getDeltaMovement().scale(leadTicks.get()));
+    }
 
+    private void steerTowardTarget(Player target) {
+        if (mc.player == null || !mc.player.isFallFlying()) return;
+
+        Vec3 toTarget = predictedTargetPosition(target).subtract(mc.player.position());
+        if (toTarget.lengthSqr() < 1.0e-6) return;
+
+        Vec3 currentVelocity = mc.player.getDeltaMovement();
+        double speed = Math.max(currentVelocity.length(), 1.0);
+        Vec3 desiredVelocity = toTarget.normalize().scale(speed);
+        Vec3 steeredVelocity = currentVelocity.lerp(desiredVelocity, steeringStrength.get());
+
+        // Apply a gradual course correction rather than teleporting the player or
+        // merely changing the camera direction. Preserve current flight speed.
+        mc.player.setDeltaMovement(steeredVelocity);
+        mc.player.hasImpulse = true;
+    }
+
+    private void aimTowardPredictedTarget(Player target) {
+        Vec3 predicted = predictedTargetPosition(target);
         Vec3 eyes = mc.player.getEyePosition();
         Vec3 delta = predicted.subtract(eyes);
         double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
