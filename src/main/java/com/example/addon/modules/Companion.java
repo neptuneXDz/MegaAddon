@@ -242,7 +242,6 @@ public class Companion extends Module {
         double dz = closestMonster.getZ() - mc.player.getZ();
         mc.player.setYRot((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
         mc.gameMode.attack(mc.player, closestMonster);
-        mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         attackCooldown = 12;
     }
 
