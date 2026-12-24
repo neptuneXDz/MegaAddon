@@ -13,6 +13,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -72,9 +74,22 @@ public class SurvivalProgression extends Module {
             return;
         }
 
-        if (countLogs() >= woodTarget.get()) {
+        // Finish this milestone as soon as a crafting table is in the inventory.
+        if (hasCraftingTable()) {
             stopMovement();
             target = null;
+            return;
+        }
+
+        // Convert gathered logs into planks, then use four planks in the 2x2 inventory grid.
+        if (countLogs() > 0) {
+            stopMovement();
+            craftPlanksFromLog();
+            return;
+        }
+        if (countPlanks() >= 4) {
+            stopMovement();
+            craftCraftingTable();
             return;
         }
 
@@ -96,6 +111,68 @@ public class SurvivalProgression extends Module {
             BlockUtils.breakBlock(target, true);
             if (mc.level.getBlockState(target).isAir()) target = null;
         }
+    }
+
+    private int countPlanks() {
+        int count = 0;
+        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = mc.player.getInventory().getItem(i);
+            if (!stack.isEmpty() && stack.is(ItemTags.PLANKS)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private boolean hasCraftingTable() {
+        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+            if (mc.player.getInventory().getItem(i).is(Items.CRAFTING_TABLE)) return true;
+        }
+        return false;
+    }
+
+    private int findInventoryMenuSlot(net.minecraft.tags.TagKey<net.minecraft.world.item.Item> tag) {
+        var menu = mc.player.inventoryMenu;
+        for (int slot = 9; slot <= 44; slot++) {
+            ItemStack stack = menu.getSlot(slot).getItem();
+            if (!stack.isEmpty() && stack.is(tag)) return slot;
+        }
+        return -1;
+    }
+
+    private boolean craftingGridIsEmpty() {
+        var menu = mc.player.inventoryMenu;
+        if (!menu.getCarried().isEmpty()) return false;
+        for (int slot = 1; slot <= 4; slot++) {
+            if (!menu.getSlot(slot).getItem().isEmpty()) return false;
+        }
+        return true;
+    }
+
+    private void clickInventorySlot(int slot, int button, ClickType type) {
+        mc.gameMode.handleInventoryMouseClick(
+            mc.player.inventoryMenu.containerId, slot, button, type, mc.player);
+    }
+
+    private void craftPlanksFromLog() {
+        if (!craftingGridIsEmpty()) return;
+        int logSlot = findInventoryMenuSlot(ItemTags.LOGS);
+        if (logSlot == -1) return;
+
+        // Right-click picks up one log; place it in the 2x2 grid and shift-click the recipe result.
+        clickInventorySlot(logSlot, 1, ClickType.PICKUP);
+        clickInventorySlot(1, 0, ClickType.PICKUP);
+        clickInventorySlot(0, 0, ClickType.QUICK_MOVE);
+    }
+
+    private void craftCraftingTable() {
+        if (!craftingGridIsEmpty()) return;
+        int plankSlot = findInventoryMenuSlot(ItemTags.PLANKS);
+        if (plankSlot == -1 || mc.player.inventoryMenu.getSlot(plankSlot).getItem().getCount() < 4) return;
+
+        // Pick up the plank stack, place one plank in each 2x2 slot, then return the remainder.
+        clickInventorySlot(plankSlot, 0, ClickType.PICKUP);
+        for (int slot = 1; slot <= 4; slot++) clickInventorySlot(slot, 1, ClickType.PICKUP);
+        clickInventorySlot(plankSlot, 0, ClickType.PICKUP);
+        clickInventorySlot(0, 0, ClickType.QUICK_MOVE);
     }
 
     private int countLogs() {
