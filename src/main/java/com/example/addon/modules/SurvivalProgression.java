@@ -40,8 +40,7 @@ public class SurvivalProgression extends Module {
     private int hurtPause;
 
     public SurvivalProgression() {
-        super(AddonTemplate.CATEGORY, "survival-progression",
-            "Autonomously gathers starter wood as the first stage of survival progression. Later stages will add crafting, mining and equipment upgrades.");
+        super(AddonTemplate.CATEGORY, "survival", "Autonomously gathers starter wood as the first stage of survival progression. Later stages will add crafting, mining and equipment upgrades.");
     }
 
     @Override
@@ -102,15 +101,15 @@ public class SurvivalProgression extends Module {
         int count = 0;
         for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
-            if (!stack.isEmpty() && stack.is(net.minecraft.world.item.Items.OAK_LOG)
-                || !stack.isEmpty() && stack.is(net.minecraft.world.item.Items.SPRUCE_LOG)
-                || !stack.isEmpty() && stack.is(net.minecraft.world.item.Items.BIRCH_LOG)
-                || !stack.isEmpty() && stack.is(net.minecraft.world.item.Items.JUNGLE_LOG)
-                || !stack.isEmpty() && stack.is(net.minecraft.world.item.Items.ACACIA_LOG)
-                || !stack.isEmpty() && stack.is(net.minecraft.world.item.Items.DARK_OAK_LOG)
-                || !stack.isEmpty() && stack.is(net.minecraft.world.item.Items.MANGROVE_LOG)
-                || !stack.isEmpty() && stack.is(net.minecraft.world.item.Items.CHERRY_LOG)
-                || !stack.isEmpty() && stack.is(net.minecraft.world.item.Items.PALE_OAK_LOG)) count += stack.getCount();
+            if (!stack.isEmpty() && (stack.is(net.minecraft.world.item.Items.OAK_LOG)
+                || stack.is(net.minecraft.world.item.Items.SPRUCE_LOG)
+                || stack.is(net.minecraft.world.item.Items.BIRCH_LOG)
+                || stack.is(net.minecraft.world.item.Items.JUNGLE_LOG)
+                || stack.is(net.minecraft.world.item.Items.ACACIA_LOG)
+                || stack.is(net.minecraft.world.item.Items.DARK_OAK_LOG)
+                || stack.is(net.minecraft.world.item.Items.MANGROVE_LOG)
+                || stack.is(net.minecraft.world.item.Items.CHERRY_LOG)
+                || stack.is(net.minecraft.world.item.Items.PALE_OAK_LOG))) count += stack.getCount();
         }
         return count;
     }
