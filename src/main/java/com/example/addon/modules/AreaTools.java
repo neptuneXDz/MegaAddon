@@ -19,6 +19,7 @@ import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -57,6 +58,31 @@ public class AreaTools extends Module {
         .min(1)
         .sliderRange(512, 32768)
         .visible(() -> mode.get() == Mode.AutoDig)
+        .build());
+
+    private final Setting<Boolean> legitMode = sgAutoDig.add(new BoolSetting.Builder()
+        .name("legit-mode")
+        .description("Walks toward the nearest block and smoothly aims at it before mining.")
+        .defaultValue(false)
+        .visible(() -> mode.get() == Mode.AutoDig)
+        .build());
+
+    private final Setting<Integer> turnSpeed = sgAutoDig.add(new IntSetting.Builder()
+        .name("aim-speed")
+        .description("Maximum visible rotation change per tick while approaching a block.")
+        .defaultValue(8)
+        .min(1)
+        .sliderRange(1, 30)
+        .visible(() -> mode.get() == Mode.AutoDig && legitMode.get())
+        .build());
+
+    private final Setting<Double> approachDistance = sgAutoDig.add(new meteordevelopment.meteorclient.settings.DoubleSetting.Builder()
+        .name("approach-distance")
+        .description("Stop walking and start mining when this close to the block.")
+        .defaultValue(3.8)
+        .min(2.5)
+        .sliderRange(2.5, 5.0)
+        .visible(() -> mode.get() == Mode.AutoDig && legitMode.get())
         .build());
 
     private final Setting<Boolean> skipBlockEntities = sgAutoDig.add(new BoolSetting.Builder()
@@ -110,6 +136,7 @@ public class AreaTools extends Module {
 
     @Override
     public void onDeactivate() {
+        stopMovement();
         if (mc.gameMode != null && activeTarget != null) mc.gameMode.stopDestroyBlock();
         pendingBlocks.clear();
         activeTarget = null;
@@ -187,12 +214,17 @@ public class AreaTools extends Module {
                 || !BlockUtils.canBreak(activeTarget, state)) {
                 pendingBlocks.remove(activeTarget);
                 activeTarget = null;
+            } else if (legitMode.get()) {
+                if (inReach(activeTarget)) {
+                    stopMovement();
+                    aimAt(activeTarget);
+                    BlockUtils.breakBlock(activeTarget, true);
+                } else walkTo(activeTarget);
+                return;
             } else if (inReach(activeTarget)) {
                 BlockUtils.breakBlock(activeTarget, true);
                 return;
-            } else {
-                activeTarget = null;
-            }
+            } else activeTarget = null;
         }
 
         BlockPos nearest = null;
@@ -203,7 +235,7 @@ public class AreaTools extends Module {
                 || !BlockUtils.canBreak(pos, state)) continue;
 
             double distance = mc.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-            if (distance <= 25.0 && distance < nearestDistance) {
+            if ((legitMode.get() || distance <= 25.0) && distance < nearestDistance) {
                 nearest = pos;
                 nearestDistance = distance;
             }
@@ -211,8 +243,14 @@ public class AreaTools extends Module {
 
         if (nearest != null) {
             activeTarget = nearest;
-            BlockUtils.breakBlock(activeTarget, true);
+            if (legitMode.get() && !inReach(activeTarget)) walkTo(activeTarget);
+            else {
+                stopMovement();
+                if (legitMode.get()) aimAt(activeTarget);
+                BlockUtils.breakBlock(activeTarget, true);
+            }
         } else {
+            stopMovement();
             // Remove positions which have already become air or cannot be mined.
             pendingBlocks.removeIf(pos -> {
                 BlockState state = mc.level.getBlockState(pos);
@@ -264,11 +302,58 @@ public class AreaTools extends Module {
                 }
             }
         }
-        message("Auto Dig queued " + pendingBlocks.size() + " positions. Move within 5 blocks of the area to mine.");
+        message("Auto Dig queued " + pendingBlocks.size() + " positions." + (legitMode.get() ? " Legit Mode will walk to the nearest block." : " Move within 5 blocks of the area to mine."));
+    }
+
+    private void walkTo(BlockPos pos) {
+        if (mc.player == null) return;
+        double dx = pos.getX() + 0.5 - mc.player.getX();
+        double dz = pos.getZ() + 0.5 - mc.player.getZ();
+        float desiredYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        rotateToward(desiredYaw, targetPitch(pos));
+        mc.options.keyUp.setDown(true);
+        mc.options.keyDown.setDown(false);
+        mc.options.keyLeft.setDown(false);
+        mc.options.keyRight.setDown(false);
+        mc.options.keySprint.setDown(false);
+        mc.options.keyJump.setDown(mc.player.horizontalCollision);
+    }
+
+    private void aimAt(BlockPos pos) {
+        if (mc.player == null) return;
+        double dx = pos.getX() + 0.5 - mc.player.getX();
+        double dz = pos.getZ() + 0.5 - mc.player.getZ();
+        float desiredYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        rotateToward(desiredYaw, targetPitch(pos));
+    }
+
+    private float targetPitch(BlockPos pos) {
+        double dx = pos.getX() + 0.5 - mc.player.getX();
+        double dy = pos.getY() + 0.5 - mc.player.getEyeY();
+        double dz = pos.getZ() + 0.5 - mc.player.getZ();
+        return (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+    }
+
+    private void rotateToward(float yaw, float pitch) {
+        float maxTurn = turnSpeed.get();
+        float yawDelta = Mth.wrapDegrees(yaw - mc.player.getYRot());
+        float pitchDelta = pitch - mc.player.getXRot();
+        mc.player.setYRot(mc.player.getYRot() + Mth.clamp(yawDelta, -maxTurn, maxTurn));
+        mc.player.setXRot(Mth.clamp(mc.player.getXRot() + Mth.clamp(pitchDelta, -maxTurn, maxTurn), -90.0f, 90.0f));
+    }
+
+    private void stopMovement() {
+        if (mc.options == null) return;
+        mc.options.keyUp.setDown(false);
+        mc.options.keyDown.setDown(false);
+        mc.options.keyLeft.setDown(false);
+        mc.options.keyRight.setDown(false);
+        mc.options.keySprint.setDown(false);
+        mc.options.keyJump.setDown(false);
     }
 
     private boolean inReach(BlockPos pos) {
-        return mc.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 25.0;
+        return mc.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= (legitMode.get() ? approachDistance.get() * approachDistance.get() : 25.0);
     }
 
     private boolean inside(BlockPos pos) {
