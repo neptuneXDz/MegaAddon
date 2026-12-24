@@ -298,7 +298,7 @@ public class MaceAssist extends Module {
         handleElytraSwap(target, canCrit);
 
         LivingEntity attackTarget = target;
-        Vec3 aimPoint = attackTarget.getBoundingBox().getCenter();
+        Vec3 aimPoint = getAimPoint(attackTarget);
         CombatRequest.Mode mode = aimMode.get() == AimMode.Silent ? CombatRequest.Mode.Silent : CombatRequest.Mode.Visible;
         CombatEngine.get().submit(CombatRequest.rotation(this, priority.get(), aimPoint, mode, buildProfile(), () -> strike(attackTarget)));
     }
@@ -312,7 +312,8 @@ public class MaceAssist extends Module {
 
         if (onlyCrits.get() && !canCriticalHit()) return;
         if (!ignoreCooldown.get() && mc.player.getAttackStrengthScale(0.5f) < 1) return;
-        if (mc.player.getEyePosition().distanceToSqr(attackTarget.getBoundingBox().getCenter()) > range.get() * range.get()) return;
+        Vec3 hitPoint = getAimPoint(attackTarget);
+        if (mc.player.getEyePosition().distanceToSqr(hitPoint) > range.get() * range.get()) return;
 
         mc.gameMode.attack(mc.player, attackTarget);
         EntityCompat.swingWithAttackAnimation(mc.player, InteractionHand.MAIN_HAND);
@@ -334,7 +335,7 @@ public class MaceAssist extends Module {
             if (!(entity instanceof LivingEntity living)) continue;
             if (!isValidTarget(living)) continue;
 
-            double distSq = mc.player.distanceToSqr(living);
+            double distSq = mc.player.getEyePosition().distanceToSqr(getAimPoint(living));
             if (distSq > range.get() * range.get()) continue;
 
             if (targetMode.get() == TargetMode.Closest) {
@@ -372,7 +373,7 @@ public class MaceAssist extends Module {
             if (mc.level != null && mc.player != null) {
                 var result = mc.level.clip(new net.minecraft.world.level.ClipContext(
                     mc.player.getEyePosition(),
-                    entity.getBoundingBox().getCenter(),
+                    getAimPoint(entity),
                     net.minecraft.world.level.ClipContext.Block.COLLIDER,
                     net.minecraft.world.level.ClipContext.Fluid.NONE,
                     mc.player
@@ -386,8 +387,8 @@ public class MaceAssist extends Module {
 
     private double getAngleToEntity(LivingEntity entity) {
         Vec3 playerEyes = mc.player.getEyePosition();
-        Vec3 targetCenter = entity.getBoundingBox().getCenter();
-        Vec3 diff = targetCenter.subtract(playerEyes).normalize();
+        Vec3 targetPoint = getAimPoint(entity);
+        Vec3 diff = targetPoint.subtract(playerEyes).normalize();
 
         float yaw = mc.player.getYRot() * ((float) Math.PI / 180f);
         float pitch = mc.player.getXRot() * ((float) Math.PI / 180f);
@@ -400,6 +401,19 @@ public class MaceAssist extends Module {
 
         double dot = look.dot(diff);
         return Math.acos(Mth.clamp(dot, -1.0, 1.0));
+    }
+
+    private Vec3 getAimPoint(LivingEntity entity) {
+        Vec3 eyes = mc.player.getEyePosition();
+        var box = entity.getBoundingBox();
+        Vec3 point = new Vec3(
+            Mth.clamp(eyes.x, box.minX, box.maxX),
+            Mth.clamp(eyes.y, box.minY, box.maxY),
+            Mth.clamp(eyes.z, box.minZ, box.maxZ)
+        );
+
+        // If the eye position is inside the hitbox, aim at its centre instead.
+        return point.distanceToSqr(eyes) < 1.0e-6 ? box.getCenter() : point;
     }
 
     private boolean canCriticalHit() {
