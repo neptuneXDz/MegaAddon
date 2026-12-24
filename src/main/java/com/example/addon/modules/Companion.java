@@ -16,6 +16,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Random;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -41,6 +43,8 @@ public class Companion extends Module {
 
     private final Random random = new Random();
     private final List<UUID> protectedPlayers = new ArrayList<>();
+    // Session whitelist: retained while the module is toggled on and off.
+    private final Set<UUID> whitelist = new HashSet<>();
     private Mode mode = Mode.IDLE;
     private UUID controller;
     private int wanderTicks;
@@ -50,7 +54,7 @@ public class Companion extends Module {
 
     public Companion() {
         super(AddonTemplate.CATEGORY, "companion",
-            "Obeys safe chat commands such as +Follow, +Wander, +Protect, +Guard and +Stop.");
+            "Obeys safe chat commands from Neptune_XD and whitelisted players; Neptune_XD manages +Whitelist.");
     }
 
     @Override
@@ -88,6 +92,19 @@ public class Companion extends Module {
         String[] parts = command.split("\\s+", 2);
         String action = parts[0].toLowerCase(Locale.ROOT);
         String argument = parts.length > 1 ? parts[1].trim() : "";
+
+        // Only Neptune_XD may change the whitelist. The target must be online
+        // so the module stores a verified player UUID rather than a raw name.
+        if (action.equals("+whitelist")) {
+            if (!sender.getName().getString().equalsIgnoreCase("Neptune_XD") || argument.isEmpty()) return;
+            Player target = findPlayer(argument);
+            if (target != null && target != mc.player) whitelist.add(target.getUUID());
+            return;
+        }
+
+        // All other commands are restricted to the owner and approved UUIDs.
+        if (!sender.getName().getString().equalsIgnoreCase("Neptune_XD")
+            && !whitelist.contains(sender.getUUID())) return;
 
         switch (action) {
             case "+follow", "+come" -> {
