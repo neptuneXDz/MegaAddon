@@ -22,7 +22,7 @@ public final class UiUtilsPanel {
         UiUtils module = UiUtils.INSTANCE;
         if (module == null || !module.isActive()) return;
 
-        int x = 8, y = 8, width = 198, height = 25, gap = 5;
+        int x = 8, y = 8, width = 198, height = 18, gap = 3;
         sync = button("Sync ID: —", x, y, width, height, () -> {}, add);
         sync.active = false;
         y += height + gap;
