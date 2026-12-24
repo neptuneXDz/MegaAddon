@@ -77,7 +77,9 @@ public class RotationEngine {
             velPitch = 0;
             fired = false;
             ticks = 0;
-        } else if (!sameGoal) {
+        } else if (!sameGoal || state == State.Hold) {
+            // A request is submitted every tick. Re-arm its callback after each completed aim cycle
+            // so a continuously tracked target can be struck again on subsequent ticks.
             fired = false;
             ticks = 0;
         }
