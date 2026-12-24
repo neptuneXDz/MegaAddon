@@ -158,9 +158,9 @@ public class SurvivalProgression extends Module {
         if (logSlot == -1) return;
 
         // Right-click picks up one log; place it in the 2x2 grid and shift-click the recipe result.
-        clickInventorySlot(logSlot, 1, ClickType.PICKUP);
-        clickInventorySlot(1, 0, ClickType.PICKUP);
-        clickInventorySlot(0, 0, ClickType.QUICK_MOVE);
+        clickInventorySlot(logSlot, 1, ContainerInput.PICKUP);
+        clickInventorySlot(1, 0, ContainerInput.PICKUP);
+        clickInventorySlot(0, 0, ContainerInput.QUICK_MOVE);
     }
 
     private void craftCraftingTable() {
@@ -169,10 +169,10 @@ public class SurvivalProgression extends Module {
         if (plankSlot == -1 || mc.player.inventoryMenu.getSlot(plankSlot).getItem().getCount() < 4) return;
 
         // Pick up the plank stack, place one plank in each 2x2 slot, then return the remainder.
-        clickInventorySlot(plankSlot, 0, ClickType.PICKUP);
-        for (int slot = 1; slot <= 4; slot++) clickInventorySlot(slot, 1, ClickType.PICKUP);
-        clickInventorySlot(plankSlot, 0, ClickType.PICKUP);
-        clickInventorySlot(0, 0, ClickType.QUICK_MOVE);
+        clickInventorySlot(plankSlot, 0, ContainerInput.PICKUP);
+        for (int slot = 1; slot <= 4; slot++) clickInventorySlot(slot, 1, ContainerInput.PICKUP);
+        clickInventorySlot(plankSlot, 0, ContainerInput.PICKUP);
+        clickInventorySlot(0, 0, ContainerInput.QUICK_MOVE);
     }
 
     private int countLogs() {
