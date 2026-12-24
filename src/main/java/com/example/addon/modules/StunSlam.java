@@ -11,7 +11,6 @@ import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Items;
 
 public class StunSlam extends Module {
@@ -42,7 +41,7 @@ public class StunSlam extends Module {
     @EventHandler
     private void onAttackEntity(AttackEntityEvent event) {
         if (mc.player == null || mc.level == null || mc.player.getMainHandItem().isEmpty()) return;
-        if (!(mc.player.getMainHandItem().getItem() instanceof AxeItem)) return;
+        if (!isAxe(mc.player.getMainHandItem().getItem())) return;
         if (mc.player.onGround() || mc.player.getDeltaMovement().y >= -0.05 || mc.player.fallDistance <= 0) return;
         if (event.entity == mc.player || !event.entity.isAlive() || event.entity.isRemoved()) return;
 
@@ -74,11 +73,15 @@ public class StunSlam extends Module {
 
         InvUtils.swap(toSlot, false);
         mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND);
 
         if (swapBack.get() && fromSlot >= 0 && fromSlot <= 8 && fromSlot != toSlot) {
             InvUtils.swap(fromSlot, false);
         }
+    }
+
+    private boolean isAxe(net.minecraft.world.item.Item item) {
+        return item == Items.WOODEN_AXE || item == Items.STONE_AXE || item == Items.IRON_AXE
+            || item == Items.GOLDEN_AXE || item == Items.DIAMOND_AXE || item == Items.NETHERITE_AXE;
     }
 
     private int findMaceSlot() {
