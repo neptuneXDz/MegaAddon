@@ -143,7 +143,6 @@ public class ElytraTarget extends Module {
         // Apply a gradual course correction rather than teleporting the player or
         // merely changing the camera direction. Preserve current flight speed.
         mc.player.setDeltaMovement(steeredVelocity);
-        mc.player.hasImpulse = true;
     }
 
     private void aimTowardPredictedTarget(Player target) {
