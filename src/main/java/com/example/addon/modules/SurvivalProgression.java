@@ -13,7 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -147,8 +147,8 @@ public class SurvivalProgression extends Module {
         return true;
     }
 
-    private void clickInventorySlot(int slot, int button, ClickType type) {
-        mc.gameMode.handleInventoryMouseClick(
+    private void clickInventorySlot(int slot, int button, ContainerInput type) {
+        mc.gameMode.handleContainerInput(
             mc.player.inventoryMenu.containerId, slot, button, type, mc.player);
     }
 
