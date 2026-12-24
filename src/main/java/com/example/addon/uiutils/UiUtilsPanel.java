@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.function.Consumer;
 
-/** Container-screen controls for the UiUtils module. */
+/** Adds the UiUtils controls to open container screens. */
 public final class UiUtilsPanel {
     private static Button sync;
     private static Button send;
@@ -31,12 +31,10 @@ public final class UiUtilsPanel {
         y += height + gap;
         button("De-sync", x, y, width, height, module::desync, add);
         y += height + gap;
-
         send = button("", x, y, width, height, module::toggleSend, add);
         y += height + gap;
         delay = button("", x, y, width, height, module::toggleDelay, add);
         y += height + gap;
-
         button("Save GUI", x, y, width, height, module::saveGui, add);
         y += height + gap;
         button("Disconnect and send packets", x, y, width, height, module::disconnectAndSend, add);
@@ -45,6 +43,10 @@ public final class UiUtilsPanel {
             () -> MeteorClient.mc.gui.setScreen(new UiUtilsFabricateScreen(GuiThemes.get())), add);
         y += height + gap;
         button("Copy GUI Title JSON", x, y, width, height, module::copyTitleJson, add);
+        y += height + gap;
+        button("Release queued packets", x, y, width, height, module::releaseQueue, add);
+        queue = button("Queue: 0", x, y + height + gap, width, height, () -> {}, add);
+        queue.active = false;
 
         refresh();
     }
