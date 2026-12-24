@@ -9,7 +9,8 @@
     "AntiInvisMixin",
     "NoTextureRotationMixin",
     "HandledScreenAccessor",
-    "EnchantTableUseMixin"
+    "EnchantTableUseMixin",
+    "UiUtilsContainerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
