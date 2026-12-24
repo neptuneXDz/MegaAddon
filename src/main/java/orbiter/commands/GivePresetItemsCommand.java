@@ -1388,7 +1388,7 @@ public class GivePresetItemsCommand extends Command {
             if (!components.isEmpty()) {
                 command.append('[');
                 boolean first = true;
-                for (String key : components.getAllKeys()) {
+                for (String key : components.keySet()) {
                     Tag value = components.get(key);
                     if (value == null) continue;
                     if (!first) command.append(',');
