@@ -29,6 +29,7 @@ import com.example.addon.modules.UiUtils;
 import com.example.addon.modules.ChestTracker;
 import com.example.addon.modules.AreaTools;
 import com.example.addon.modules.StunSlam;
+import com.example.addon.modules.ShieldPunish;
 import orbiter.modules.misc.AntiStaff;
 import orbiter.modules.misc.EnchCracker;
 import orbiter.modules.misc.ItemStealer;
@@ -98,6 +99,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new ChestTracker());
         Modules.get().add(new AreaTools());
         Modules.get().add(new StunSlam());
+        Modules.get().add(new ShieldPunish());
 
         // Commands
         Commands.add(new CommandExample());
