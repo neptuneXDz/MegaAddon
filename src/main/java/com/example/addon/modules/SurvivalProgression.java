@@ -370,7 +370,7 @@ public class SurvivalProgression extends Module {
         // block at a time. Never break over a fluid pocket or unsupported drop.
         BlockPos below = mc.player.blockPosition().below();
         BlockState state = mc.level.getBlockState(below);
-        if (!isCobblestoneSource(state) || !BlockUtils.canBreak(below, state)) {
+        if (!isShaftBlock(state) || !BlockUtils.canBreak(below, state)) {
             stopMovement();
             return;
         }
@@ -384,13 +384,25 @@ public class SurvivalProgression extends Module {
 
         stopMovement();
         aimAt(below);
+        boolean shouldCollectCobble = isCobblestoneSource(state);
         BlockUtils.breakBlock(below, true);
-        if (mc.level.getBlockState(below).isAir()) {
+        if (shouldCollectCobble && mc.level.getBlockState(below).isAir()) {
             pendingDropPos = below.immutable();
             pendingCobblestoneDrop = true;
             pendingLogDrop = findPendingDrop(below);
             pendingDropTicks = 40;
         }
+    }
+
+    private boolean isShaftBlock(BlockState state) {
+        return isCobblestoneSource(state)
+            || state.is(net.minecraft.world.level.block.Blocks.DIRT)
+            || state.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)
+            || state.is(net.minecraft.world.level.block.Blocks.COARSE_DIRT)
+            || state.is(net.minecraft.world.level.block.Blocks.ROOTED_DIRT)
+            || state.is(net.minecraft.world.level.block.Blocks.GRAVEL)
+            || state.is(net.minecraft.world.level.block.Blocks.SAND)
+            || state.is(net.minecraft.world.level.block.Blocks.RED_SAND);
     }
 
     private boolean isCobblestoneSource(BlockState state) {
