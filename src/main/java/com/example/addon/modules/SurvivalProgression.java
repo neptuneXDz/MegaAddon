@@ -58,13 +58,15 @@ public class SurvivalProgression extends Module {
     private boolean woodenToolsComplete;
     private boolean stoneToolsComplete;
     private boolean pendingCobblestoneDrop;
+    private net.minecraft.world.item.Item pendingOreDropItem;
+    private BlockPos oreTarget;
     private float lastHealth;
     private int hurtPause;
     private net.minecraft.client.multiplayer.ClientLevel progressLevel;
     private java.util.UUID progressPlayer;
 
     public SurvivalProgression() {
-        super(AddonTemplate.CATEGORY, "survival", "Gathers wood, crafts a wooden pickaxe, mines 14 cobblestone, then crafts a stone pickaxe and furnace.");
+        super(AddonTemplate.CATEGORY, "survival", "Gathers wood, crafts wooden and stone tools plus a furnace, then searches for and mines nearby coal and iron ore veins.");
     }
 
     @Override
@@ -98,6 +100,8 @@ public class SurvivalProgression extends Module {
         woodenToolsComplete = false;
         stoneToolsComplete = false;
         pendingCobblestoneDrop = false;
+        pendingOreDropItem = null;
+        oreTarget = null;
         hurtPause = 0;
     }
 
@@ -193,6 +197,14 @@ public class SurvivalProgression extends Module {
 
         if (woodReady && woodenToolsComplete && !stoneToolsComplete) {
             mineStoneForCobblestone();
+            return;
+        }
+
+        // Once the stone pickaxe and furnace are secured, continuously seek and
+        // mine the nearest coal or iron ore. Clearing one block exposes adjacent
+        // vein blocks, which become the next nearest target.
+        if (stoneToolsComplete) {
+            mineNearestOre();
             return;
         }
 
@@ -637,7 +649,8 @@ public class SurvivalProgression extends Module {
 
         for (ItemEntity item : mc.level.getEntitiesOfClass(ItemEntity.class, searchArea,
             entity -> entity.isAlive() && !entity.getItem().isEmpty()
-                && (pendingCobblestoneDrop ? entity.getItem().is(Items.COBBLESTONE) : entity.getItem().is(ItemTags.LOGS)))) {
+                && (pendingOreDropItem != null ? entity.getItem().is(pendingOreDropItem)
+                : pendingCobblestoneDrop ? entity.getItem().is(Items.COBBLESTONE) : entity.getItem().is(ItemTags.LOGS)))) {
             double distance = item.distanceToSqr(Vec3.atCenterOf(minedPos));
             if (distance < bestDistance) {
                 bestDistance = distance;
