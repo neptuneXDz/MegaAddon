@@ -60,6 +60,8 @@ public class SurvivalProgression extends Module {
     private boolean pendingCobblestoneDrop;
     private float lastHealth;
     private int hurtPause;
+    private net.minecraft.client.multiplayer.ClientLevel progressLevel;
+    private java.util.UUID progressPlayer;
 
     public SurvivalProgression() {
         super(AddonTemplate.CATEGORY, "survival", "Gathers wood, crafts a wooden pickaxe, mines 14 cobblestone, then crafts a stone pickaxe and furnace.");
@@ -67,6 +69,27 @@ public class SurvivalProgression extends Module {
 
     @Override
     public void onActivate() {
+        // Preserve progress when the user toggles the module off and on.
+        // Reset only when entering a different world or changing player.
+        if (mc.player != null && mc.level != null) {
+            java.util.UUID currentPlayer = mc.player.getUUID();
+            if (progressLevel != mc.level || !currentPlayer.equals(progressPlayer)) {
+                resetProgress();
+                progressLevel = mc.level;
+                progressPlayer = currentPlayer;
+            }
+            lastHealth = mc.player.getHealth();
+        }
+        hurtPause = 0;
+    }
+
+    @Override
+    public void onDeactivate() {
+        // Keep stage flags and pending-drop tracking intact so activation resumes.
+        stopMovement();
+    }
+
+    private void resetProgress() {
         target = null;
         pendingDropPos = null;
         pendingLogDrop = null;
@@ -76,19 +99,6 @@ public class SurvivalProgression extends Module {
         stoneToolsComplete = false;
         pendingCobblestoneDrop = false;
         hurtPause = 0;
-        if (mc.player != null) lastHealth = mc.player.getHealth();
-    }
-
-    @Override
-    public void onDeactivate() {
-        target = null;
-        pendingDropPos = null;
-        pendingLogDrop = null;
-        woodReady = false;
-        woodenToolsComplete = false;
-        stoneToolsComplete = false;
-        pendingCobblestoneDrop = false;
-        stopMovement();
     }
 
     @EventHandler
@@ -115,7 +125,14 @@ public class SurvivalProgression extends Module {
             if (pendingLogDrop != null && pendingLogDrop.isAlive()) {
                 double dropDistance = mc.player.distanceToSqr(pendingLogDrop.position());
                 if (dropDistance > 2.25) {
-                    walkTo(BlockPos.containing(pendingLogDrop.position()));
+                    BlockPos obstruction = findPathObstruction(pendingLogDrop.position());
+                    if (obstruction != null && BlockUtils.canBreak(obstruction, mc.level.getBlockState(obstruction))) {
+                        stopMovement();
+                        aimAt(obstruction);
+                        BlockUtils.breakBlock(obstruction, true);
+                    } else {
+                        walkTo(BlockPos.containing(pendingLogDrop.position()));
+                    }
                 } else {
                     stopMovement();
                 }
@@ -366,8 +383,13 @@ public class SurvivalProgression extends Module {
             return;
         }
 
+        // Equip the wooden pickaxe before mining natural stone. Stone (not a
+        // pre-existing cobblestone block) is what drops the cobblestone needed here.
+        equipWoodenPickaxe();
+
         // Mine the block directly beneath the player to descend one supported
-        // block at a time. Never break over a fluid pocket or unsupported drop.
+        // block at a time. Stone, andesite, diorite and granite drop cobblestone.
+        // Never break over a fluid pocket or unsupported drop.
         BlockPos below = mc.player.blockPosition().below();
         BlockState state = mc.level.getBlockState(below);
         if (!isShaftBlock(state) || !BlockUtils.canBreak(below, state)) {
@@ -392,6 +414,23 @@ public class SurvivalProgression extends Module {
             pendingLogDrop = findPendingDrop(below);
             pendingDropTicks = 40;
         }
+    }
+
+    private void equipWoodenPickaxe() {
+        FindItemResult hotbarPickaxe = InvUtils.findInHotbar(Items.WOODEN_PICKAXE);
+        if (hotbarPickaxe.found()) {
+            if (mc.player.getInventory().getSelectedSlot() != hotbarPickaxe.slot()) {
+                InvUtils.swap(hotbarPickaxe.slot(), false);
+            }
+            return;
+        }
+
+        FindItemResult inventoryPickaxe = InvUtils.find(Items.WOODEN_PICKAXE);
+        if (!inventoryPickaxe.found()) return;
+        int hotbarSlot = mc.player.getInventory().getSelectedSlot();
+        InvUtils.move().from(inventoryPickaxe.slot()).toHotbar(hotbarSlot);
+        FindItemResult movedPickaxe = InvUtils.findInHotbar(Items.WOODEN_PICKAXE);
+        if (movedPickaxe.found()) InvUtils.swap(movedPickaxe.slot(), false);
     }
 
     private boolean isShaftBlock(BlockState state) {
@@ -575,6 +614,39 @@ public class SurvivalProgression extends Module {
             }
         }
         return best;
+    }
+
+    private BlockPos findPathObstruction(Vec3 destination) {
+        Vec3 start = mc.player.getEyePosition();
+        // First test the direct sight line to the item; this catches leaves and
+        // blocks that the old drop-following code simply walked into.
+        BlockHitResult sightHit = mc.level.clip(new ClipContext(
+            start, destination, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
+        if (sightHit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            BlockPos hitPos = sightHit.getBlockPos();
+            BlockState hitState = mc.level.getBlockState(hitPos);
+            if (!hitState.getCollisionShape(mc.level, hitPos).isEmpty()
+                && BlockUtils.canBreak(hitPos, hitState)) return hitPos.immutable();
+        }
+
+        // Also sample the player's walking corridor at feet and head height.
+        Vec3 horizontal = new Vec3(destination.x - mc.player.getX(), 0,
+            destination.z - mc.player.getZ());
+        double length = horizontal.length();
+        if (length < 0.75) return null;
+        Vec3 direction = horizontal.scale(1.0 / length);
+        BlockPos feet = mc.player.blockPosition();
+        for (double step = 0.75; step < Math.min(length, 8.0); step += 0.5) {
+            int x = Mth.floor(mc.player.getX() + direction.x * step);
+            int z = Mth.floor(mc.player.getZ() + direction.z * step);
+            BlockPos[] samples = {new BlockPos(x, feet.getY(), z), new BlockPos(x, feet.getY() + 1, z)};
+            for (BlockPos sample : samples) {
+                BlockState state = mc.level.getBlockState(sample);
+                if (!state.getCollisionShape(mc.level, sample).isEmpty()
+                    && BlockUtils.canBreak(sample, state)) return sample.immutable();
+            }
+        }
+        return null;
     }
 
     private BlockPos findLeafObstruction(BlockPos logPos) {
