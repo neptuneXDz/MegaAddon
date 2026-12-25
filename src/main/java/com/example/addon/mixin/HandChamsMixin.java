@@ -24,7 +24,7 @@ public abstract class HandChamsMixin {
     private RenderType megaaddon$handTexture(RenderType original, Identifier skinTexture) {
         HandChams module = Modules.get().get(HandChams.class);
         if (!module.isActive()) return original;
-        Identifier texture = module.keepTexture.get() ? skinTexture : Identifier.withDefaultNamespace("textures/misc/white.png");
+        Identifier texture = module.keepTexture.get() ? skinTexture : meteordevelopment.meteorclient.systems.modules.render.Chams.BLANK;
         return RenderTypes.entityTranslucent(texture);
     }
 
