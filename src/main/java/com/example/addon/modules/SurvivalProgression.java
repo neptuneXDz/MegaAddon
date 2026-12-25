@@ -256,6 +256,16 @@ public class SurvivalProgression extends Module {
             return;
         }
 
+        if (!hasItem(Items.WOODEN_HOE)) {
+            if (countPlanks() >= 2 && countItem(Items.STICK) >= 2) {
+                craftRecipe(new int[] {1, 2, 4, 7}, new ItemStack[] {
+                    new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                    new ItemStack(Items.STICK), new ItemStack(Items.STICK)
+                });
+            }
+            return;
+        }
+
         mc.player.closeContainer();
         stopMovement();
     }
