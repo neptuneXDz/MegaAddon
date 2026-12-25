@@ -1,7 +1,7 @@
 package com.example.addon;
 
 import com.example.addon.commands.CommandExample;
-import com.example.addon.hud.HudExample;
+import com.example.addon.hud.HudExample;\nimport com.example.addon.hud.Keystrokes;
 import com.example.addon.modules.ModuleExample;
 import com.example.addon.modules.FancyChat;
 import com.example.addon.modules.Emotes;
@@ -112,7 +112,7 @@ public class AddonTemplate extends MeteorAddon {
         Commands.add(new ItemStealerCommand());
 
         // HUD
-        Hud.get().register(HudExample.INFO);
+        Hud.get().register(HudExample.INFO);\n        Hud.get().register(Keystrokes.INFO);
     }
 
     @Override
