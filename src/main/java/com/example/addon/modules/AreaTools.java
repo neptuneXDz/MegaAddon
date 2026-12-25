@@ -194,7 +194,7 @@ public class AreaTools extends Module {
             return;
         }
 
-        message("Detected " + action + " at " + format(event.pos) + " (player unknown).");
+        message("Detected " + action + " | Coordinates: X=" + event.pos.getX() + ", Y=" + event.pos.getY() + ", Z=" + event.pos.getZ() + " (player unknown).");
     }
 
     @EventHandler
