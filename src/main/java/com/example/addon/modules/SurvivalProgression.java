@@ -125,11 +125,19 @@ public class SurvivalProgression extends Module {
             if (pendingLogDrop != null && pendingLogDrop.isAlive()) {
                 double dropDistance = mc.player.distanceToSqr(pendingLogDrop.position());
                 if (dropDistance > 2.25) {
-                    BlockPos obstruction = findPathObstruction(pendingLogDrop.position());
+                    BlockPos obstruction = findPathObstruction(pendingLogDrop.position(), null);
                     if (obstruction != null && BlockUtils.canBreak(obstruction, mc.level.getBlockState(obstruction))) {
-                        stopMovement();
-                        aimAt(obstruction);
-                        BlockUtils.breakBlock(obstruction, true);
+                        double obstructionDistance = mc.player.distanceToSqr(
+                            obstruction.getX() + 0.5, obstruction.getY() + 0.5, obstruction.getZ() + 0.5);
+                        if (obstructionDistance > 16.0) {
+                            BlockPos approach = findAdjacentStandPosition(obstruction);
+                            if (approach != null) walkTo(approach);
+                            else stopMovement();
+                        } else {
+                            stopMovement();
+                            aimAt(obstruction);
+                            BlockUtils.breakBlock(obstruction, true);
+                        }
                     } else {
                         walkTo(BlockPos.containing(pendingLogDrop.position()));
                     }
@@ -214,12 +222,31 @@ public class SurvivalProgression extends Module {
         if (leafObstruction != null) {
             double leafDistanceSq = mc.player.distanceToSqr(
                 leafObstruction.getX() + 0.5, leafObstruction.getY() + 0.5, leafObstruction.getZ() + 0.5);
-            if (leafDistanceSq > approachDistance.get() * approachDistance.get()) {
-                walkTo(leafObstruction);
+            if (leafDistanceSq > 16.0) {
+                BlockPos approach = findAdjacentStandPosition(leafObstruction);
+                if (approach != null) walkTo(approach);
+                else stopMovement();
             } else {
                 stopMovement();
                 aimAt(leafObstruction);
                 BlockUtils.breakBlock(leafObstruction, true);
+            }
+            return;
+        }
+
+        // Break solid blocks obstructing the route to the selected log as well.
+        BlockPos routeObstruction = findPathObstruction(Vec3.atCenterOf(target), target);
+        if (routeObstruction != null && BlockUtils.canBreak(routeObstruction, mc.level.getBlockState(routeObstruction))) {
+            double obstructionDistance = mc.player.distanceToSqr(
+                routeObstruction.getX() + 0.5, routeObstruction.getY() + 0.5, routeObstruction.getZ() + 0.5);
+            if (obstructionDistance > 16.0) {
+                BlockPos approach = findAdjacentStandPosition(routeObstruction);
+                if (approach != null) walkTo(approach);
+                else stopMovement();
+            } else {
+                stopMovement();
+                aimAt(routeObstruction);
+                BlockUtils.breakBlock(routeObstruction, true);
             }
             return;
         }
@@ -620,37 +647,63 @@ public class SurvivalProgression extends Module {
         return best;
     }
 
-    private BlockPos findPathObstruction(Vec3 destination) {
+    private BlockPos findPathObstruction(Vec3 destination, BlockPos ignoredBlock) {
         Vec3 start = mc.player.getEyePosition();
-        // First test the direct sight line to the item; this catches leaves and
-        // blocks that the old drop-following code simply walked into.
+        // Check the direct line to the item/log first, ignoring the destination block itself.
         BlockHitResult sightHit = mc.level.clip(new ClipContext(
             start, destination, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
         if (sightHit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
             BlockPos hitPos = sightHit.getBlockPos();
             BlockState hitState = mc.level.getBlockState(hitPos);
-            if (!hitState.getCollisionShape(mc.level, hitPos).isEmpty()
+            if ((ignoredBlock == null || !hitPos.equals(ignoredBlock))
+                && !hitState.getCollisionShape(mc.level, hitPos).isEmpty()
                 && BlockUtils.canBreak(hitPos, hitState)) return hitPos.immutable();
         }
 
-        // Also sample the player's walking corridor at feet and head height.
+        // Scan the walking corridor at feet, body and head height for solid blocks.
         Vec3 horizontal = new Vec3(destination.x - mc.player.getX(), 0,
             destination.z - mc.player.getZ());
         double length = horizontal.length();
         if (length < 0.75) return null;
         Vec3 direction = horizontal.scale(1.0 / length);
         BlockPos feet = mc.player.blockPosition();
-        for (double step = 0.75; step < Math.min(length, 8.0); step += 0.5) {
+        for (double step = 0.75; step < Math.min(length, 12.0); step += 0.35) {
             int x = Mth.floor(mc.player.getX() + direction.x * step);
             int z = Mth.floor(mc.player.getZ() + direction.z * step);
-            BlockPos[] samples = {new BlockPos(x, feet.getY(), z), new BlockPos(x, feet.getY() + 1, z)};
+            BlockPos[] samples = {
+                new BlockPos(x, feet.getY(), z),
+                new BlockPos(x, feet.getY() + 1, z),
+                new BlockPos(x, feet.getY() + 2, z)
+            };
             for (BlockPos sample : samples) {
+                if (ignoredBlock != null && sample.equals(ignoredBlock)) continue;
                 BlockState state = mc.level.getBlockState(sample);
                 if (!state.getCollisionShape(mc.level, sample).isEmpty()
                     && BlockUtils.canBreak(sample, state)) return sample.immutable();
             }
         }
         return null;
+    }
+
+    private BlockPos findAdjacentStandPosition(BlockPos obstruction) {
+        BlockPos feet = mc.player.blockPosition();
+        BlockPos[] candidates = {
+            new BlockPos(obstruction.getX() + 1, feet.getY(), obstruction.getZ()),
+            new BlockPos(obstruction.getX() - 1, feet.getY(), obstruction.getZ()),
+            new BlockPos(obstruction.getX(), feet.getY(), obstruction.getZ() + 1),
+            new BlockPos(obstruction.getX(), feet.getY(), obstruction.getZ() - 1)
+        };
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (BlockPos candidate : candidates) {
+            if (!isWalkableWaypoint(candidate)) continue;
+            double distance = candidate.distToCenterSqr(mc.player.position());
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = candidate;
+            }
+        }
+        return best;
     }
 
     private BlockPos findLeafObstruction(BlockPos logPos) {
