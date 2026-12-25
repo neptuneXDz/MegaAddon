@@ -207,7 +207,7 @@ public class SurvivalProgression extends Module {
             return;
         }
 
-        if (!hasItem(Items.STICK)) {
+        if (countItem(Items.STICK) < 2) {
             if (countPlanks() >= 2) craftRecipe(new int[] {2, 5}, new ItemStack[] {
                 new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS)
             });
@@ -290,7 +290,9 @@ public class SurvivalProgression extends Module {
 
         for (int i = 0; i < gridSlots.length; i++) {
             ItemStack ingredient = ingredients[i];
-            int source = findMenuItemSlot(ingredient.getItem(), 10, 45);
+            int source = ingredient.is(Items.OAK_PLANKS)
+                ? findMenuItemSlot(ItemTags.PLANKS, 10, 45)
+                : findMenuItemSlot(ingredient.getItem(), 10, 45);
             if (source == -1) return;
             clickMenuSlot(source, 0, ContainerInput.PICKUP);
             clickMenuSlot(gridSlots[i], 1, ContainerInput.PICKUP);
