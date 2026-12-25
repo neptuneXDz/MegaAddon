@@ -9,7 +9,6 @@ import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.orbit.EventHandler;
-import org.lwjgl.glfw.GLFW;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -20,6 +19,9 @@ public class Keystrokes extends HudElement {
 
     private static final int CELL = 20;
     private static final int GAP = 2;
+    // GLFW mouse button IDs: left = 0, right = 1. Avoid a direct LWJGL compile dependency.
+    private static final int LEFT_MOUSE_BUTTON = 0;
+    private static final int RIGHT_MOUSE_BUTTON = 1;
     private static final Color BACKGROUND = new Color(18, 18, 22, 170);
     private static final Color ACTIVE = new Color(75, 190, 120, 220);
     private static final Color TEXT = new Color(255, 255, 255, 255);
@@ -55,8 +57,8 @@ public class Keystrokes extends HudElement {
         long now = System.currentTimeMillis();
         int leftCps = countRecent(LEFT_CLICKS, now);
         int rightCps = countRecent(RIGHT_CLICKS, now);
-        drawKey(renderer, "LMB " + leftCps, x, y + (CELL + GAP) * 2, leftDown);
-        drawKey(renderer, "RMB " + rightCps, x + CELL + GAP, y + (CELL + GAP) * 2, rightDown);
+        drawKey(renderer, "LMB " + leftCps, x, y + (CELL + GAP) * 2, leftDown, CELL + 10);
+        drawKey(renderer, "RMB " + rightCps, x + CELL + GAP + 10, y + (CELL + GAP) * 2, rightDown, CELL + 10);
         drawKey(renderer, "SPACE", x, y + (CELL + GAP) * 3, mc != null && mc.options.keyJump.isDown(), width);
     }
 
@@ -84,10 +86,10 @@ public class Keystrokes extends HudElement {
         int button = event.button();
         boolean pressed = event.action == KeyAction.Press;
         boolean released = event.action == KeyAction.Release;
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+        if (button == LEFT_MOUSE_BUTTON) {
             if (pressed) LEFT_CLICKS[leftIndex++ & 31] = System.currentTimeMillis();
             if (pressed || released) leftDown = pressed;
-        } else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+        } else if (button == RIGHT_MOUSE_BUTTON) {
             if (pressed) RIGHT_CLICKS[rightIndex++ & 31] = System.currentTimeMillis();
             if (pressed || released) rightDown = pressed;
         }
