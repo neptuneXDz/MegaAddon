@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(AvatarRenderer.class)
 public abstract class HandChamsMixin {
     @ModifyExpressionValue(
-        method = "submitHand",
+        method = "renderHand",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/rendertype/RenderTypes;entityTranslucent(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/rendertype/RenderType;")
     )
     private RenderType megaaddon$handTexture(RenderType original, com.mojang.blaze3d.vertex.PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, Identifier skinTexture, ModelPart arm, boolean hasSleeve) {
@@ -29,7 +29,7 @@ public abstract class HandChamsMixin {
     }
 
     @WrapWithCondition(
-        method = "submitHand",
+        method = "renderHand",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModelPart(Lnet/minecraft/client/model/geom/ModelPart;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IILnet/minecraft/client/renderer/texture/UvMapping;)V")
     )
     private boolean megaaddon$handColor(SubmitNodeCollector collector, ModelPart part, com.mojang.blaze3d.vertex.PoseStack poseStack, RenderType renderType, int light, int overlay, UvMapping uvMapping) {
