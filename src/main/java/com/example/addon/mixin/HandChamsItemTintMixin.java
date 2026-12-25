@@ -1,12 +1,8 @@
 package com.example.addon.mixin;
 
 import com.example.addon.modules.HandChams;
-import com.mojang.blaze3d.vertex.PoseStack;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import net.minecraft.client.renderer.SubmitNodeCollection;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.resources.model.geometry.ItemQuads;
-import net.minecraft.world.item.ItemDisplayContext;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
