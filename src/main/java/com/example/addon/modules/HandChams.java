@@ -5,7 +5,7 @@ import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.ColorSetting;
 import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.Setting;
-import meteordevelopment.meteorclient.systems.modules.Module;\n\nimport java.util.concurrent.atomic.AtomicInteger;
+import meteordevelopment.meteorclient.systems.modules.Module;\n
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 
 public class HandChams extends Module {\n    private static final ThreadLocal<Integer> ITEM_RENDER_DEPTH = ThreadLocal.withInitial(() -> 0);\n\n    public static void beginItemRender() {\n        ITEM_RENDER_DEPTH.set(ITEM_RENDER_DEPTH.get() + 1);\n    }\n\n    public static void endItemRender() {\n        int depth = ITEM_RENDER_DEPTH.get() - 1;\n        if (depth <= 0) ITEM_RENDER_DEPTH.remove();\n        else ITEM_RENDER_DEPTH.set(depth);\n    }\n\n    public static boolean isRenderingItem() {\n        return ITEM_RENDER_DEPTH.get() > 0;\n    }
