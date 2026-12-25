@@ -11,7 +11,9 @@
     "HandledScreenAccessor",
     "EnchantTableUseMixin",
     "UiUtilsContainerMixin",
-    "HandChamsMixin",\n    "HandChamsHeldItemMixin",\n    "HandChamsItemTintMixin"
+    "HandChamsMixin",
+    "HandChamsHeldItemMixin",
+    "HandChamsItemTintMixin"
   ],
   "injectors": {
     "defaultRequire": 1
