@@ -56,11 +56,13 @@ public class SurvivalProgression extends Module {
     private int pendingDropTicks;
     private boolean woodReady;
     private boolean woodenToolsComplete;
+    private boolean stoneToolsComplete;
+    private boolean pendingCobblestoneDrop;
     private float lastHealth;
     private int hurtPause;
 
     public SurvivalProgression() {
-        super(AddonTemplate.CATEGORY, "survival", "Gathers wood, crafts a crafting table and makes a complete set of wooden tools. Stone progression is the next stage.");
+        super(AddonTemplate.CATEGORY, "survival", "Gathers wood, crafts a wooden pickaxe, mines 14 cobblestone, then crafts a stone pickaxe and furnace.");
     }
 
     @Override
@@ -71,6 +73,8 @@ public class SurvivalProgression extends Module {
         pendingDropTicks = 0;
         woodReady = false;
         woodenToolsComplete = false;
+        stoneToolsComplete = false;
+        pendingCobblestoneDrop = false;
         hurtPause = 0;
         if (mc.player != null) lastHealth = mc.player.getHealth();
     }
@@ -82,6 +86,8 @@ public class SurvivalProgression extends Module {
         pendingLogDrop = null;
         woodReady = false;
         woodenToolsComplete = false;
+        stoneToolsComplete = false;
+        pendingCobblestoneDrop = false;
         stopMovement();
     }
 
@@ -103,7 +109,7 @@ public class SurvivalProgression extends Module {
         // Collect each log drop before moving on to another tree or crafting.
         if (pendingDropPos != null) {
             if (pendingLogDrop == null || pendingLogDrop.isRemoved() || !pendingLogDrop.isAlive()) {
-                pendingLogDrop = findLogDrop(pendingDropPos);
+                pendingLogDrop = findPendingDrop(pendingDropPos);
             }
 
             if (pendingLogDrop != null && pendingLogDrop.isAlive()) {
@@ -128,12 +134,13 @@ public class SurvivalProgression extends Module {
         if (!woodReady && countLogs() >= MIN_LOGS_BEFORE_CRAFTING) woodReady = true;
         if (!woodReady && mc.player.containerMenu instanceof CraftingMenu) mc.player.closeContainer();
 
-        if (woodReady && !woodenToolsComplete) {
+        if (woodReady && !stoneToolsComplete) {
             // Use a nearby crafting table for the wooden tool set.
             if (mc.player.containerMenu instanceof CraftingMenu) {
                 stopMovement();
                 target = null;
-                progressWoodenTools();
+                if (!woodenToolsComplete) progressWoodenTools();
+                else progressStoneTools();
                 return;
             }
 
@@ -152,6 +159,11 @@ public class SurvivalProgression extends Module {
                 placeCraftingTable();
                 return;
             }
+        }
+
+        if (woodReady && woodenToolsComplete && !stoneToolsComplete) {
+            mineStoneForCobblestone();
+            return;
         }
 
         // Do not craft anything until at least seven logs have been collected.
@@ -202,7 +214,8 @@ public class SurvivalProgression extends Module {
             if (mc.level.getBlockState(target).isAir()) {
                 target = null;
                 pendingDropPos = minedPos;
-                pendingLogDrop = findLogDrop(minedPos);
+                pendingCobblestoneDrop = false;
+                pendingLogDrop = findPendingDrop(minedPos);
                 pendingDropTicks = 40;
             }
         }
@@ -294,50 +307,92 @@ public class SurvivalProgression extends Module {
             return;
         }
 
-        if (!hasItem(Items.WOODEN_AXE)) {
-            if (countPlanks() >= 3 && countItem(Items.STICK) >= 2) {
-                craftRecipe(new int[] {2, 3, 5, 6, 8}, new ItemStack[] {
-                    new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
-                    new ItemStack(Items.STICK), new ItemStack(Items.OAK_PLANKS),
-                    new ItemStack(Items.STICK)
-                });
-            }
-            return;
-        }
-
-        if (!hasItem(Items.WOODEN_SHOVEL)) {
-            if (countPlanks() >= 1 && countItem(Items.STICK) >= 2) {
-                craftRecipe(new int[] {2, 5, 8}, new ItemStack[] {
-                    new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.STICK),
-                    new ItemStack(Items.STICK)
-                });
-            }
-            return;
-        }
-
-        if (!hasItem(Items.WOODEN_SWORD)) {
-            if (countPlanks() >= 2 && countItem(Items.STICK) >= 1) {
-                craftRecipe(new int[] {2, 5, 8}, new ItemStack[] {
-                    new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
-                    new ItemStack(Items.STICK)
-                });
-            }
-            return;
-        }
-
-        if (!hasItem(Items.WOODEN_HOE)) {
-            if (countPlanks() >= 2 && countItem(Items.STICK) >= 2) {
-                craftRecipe(new int[] {1, 2, 4, 7}, new ItemStack[] {
-                    new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
-                    new ItemStack(Items.STICK), new ItemStack(Items.STICK)
-                });
-            }
-            return;
-        }
-
         woodenToolsComplete = true;
+        stopMovement();
+    }
+
+    private void progressStoneTools() {
+        if (countCobblestone() < 14) return;
+
+        if (!hasItem(Items.STONE_PICKAXE)) {
+            if (countCobblestone() >= 3 && countItem(Items.STICK) >= 2) {
+                craftRecipe(new int[] {1, 2, 3, 5, 8}, new ItemStack[] {
+                    new ItemStack(Items.COBBLESTONE), new ItemStack(Items.COBBLESTONE),
+                    new ItemStack(Items.COBBLESTONE), new ItemStack(Items.STICK),
+                    new ItemStack(Items.STICK)
+                });
+            }
+            return;
+        }
+
+        if (!hasItem(Items.FURNACE)) {
+            if (countCobblestone() >= 8) {
+                craftRecipe(new int[] {1, 2, 3, 4, 6, 7, 8, 9}, new ItemStack[] {
+                    new ItemStack(Items.COBBLESTONE), new ItemStack(Items.COBBLESTONE),
+                    new ItemStack(Items.COBBLESTONE), new ItemStack(Items.COBBLESTONE),
+                    new ItemStack(Items.COBBLESTONE), new ItemStack(Items.COBBLESTONE),
+                    new ItemStack(Items.COBBLESTONE), new ItemStack(Items.COBBLESTONE)
+                });
+            }
+            return;
+        }
+
+        stoneToolsComplete = true;
         if (mc.player.containerMenu instanceof CraftingMenu) mc.player.closeContainer();
         stopMovement();
+    }
+
+    private int countCobblestone() {
+        return countItem(Items.COBBLESTONE);
+    }
+
+    private void mineStoneForCobblestone() {
+        if (countCobblestone() >= 14) {
+            BlockPos table = findPlacedCraftingTable();
+            if (table != null && !(mc.player.containerMenu instanceof CraftingMenu)) {
+                openCraftingTable(table);
+                return;
+            }
+            if (mc.player.containerMenu instanceof CraftingMenu) {
+                progressStoneTools();
+                return;
+            }
+            stopMovement();
+            return;
+        }
+
+        // Mine the block directly beneath the player to descend one supported
+        // block at a time. Never break over a fluid pocket or unsupported drop.
+        BlockPos below = mc.player.blockPosition().below();
+        BlockState state = mc.level.getBlockState(below);
+        if (!isCobblestoneSource(state) || !BlockUtils.canBreak(below, state)) {
+            stopMovement();
+            return;
+        }
+        BlockPos landing = below.below();
+        BlockState landingState = mc.level.getBlockState(landing);
+        if (!landingState.getFluidState().isEmpty()
+            || landingState.getCollisionShape(mc.level, landing).isEmpty()) {
+            stopMovement();
+            return;
+        }
+
+        stopMovement();
+        aimAt(below);
+        BlockUtils.breakBlock(below, true);
+        if (mc.level.getBlockState(below).isAir()) {
+            pendingDropPos = below.immutable();
+            pendingCobblestoneDrop = true;
+            pendingLogDrop = findPendingDrop(below);
+            pendingDropTicks = 40;
+        }
+    }
+
+    private boolean isCobblestoneSource(BlockState state) {
+        return state.is(net.minecraft.world.level.block.Blocks.STONE)
+            || state.is(net.minecraft.world.level.block.Blocks.ANDESITE)
+            || state.is(net.minecraft.world.level.block.Blocks.DIORITE)
+            || state.is(net.minecraft.world.level.block.Blocks.GRANITE);
     }
 
     private boolean hasItem(net.minecraft.world.item.Item item) {
@@ -488,13 +543,14 @@ public class SurvivalProgression extends Module {
         return count;
     }
 
-    private ItemEntity findLogDrop(BlockPos minedPos) {
+    private ItemEntity findPendingDrop(BlockPos minedPos) {
         AABB searchArea = new AABB(minedPos).inflate(5.0);
         ItemEntity best = null;
         double bestDistance = Double.MAX_VALUE;
 
         for (ItemEntity item : mc.level.getEntitiesOfClass(ItemEntity.class, searchArea,
-            entity -> entity.isAlive() && !entity.getItem().isEmpty() && entity.getItem().is(ItemTags.LOGS))) {
+            entity -> entity.isAlive() && !entity.getItem().isEmpty()
+                && (pendingCobblestoneDrop ? entity.getItem().is(Items.COBBLESTONE) : entity.getItem().is(ItemTags.LOGS)))) {
             double distance = item.distanceToSqr(Vec3.atCenterOf(minedPos));
             if (distance < bestDistance) {
                 bestDistance = distance;
