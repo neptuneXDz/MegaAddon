@@ -55,6 +55,7 @@ public class SurvivalProgression extends Module {
     private ItemEntity pendingLogDrop;
     private int pendingDropTicks;
     private boolean woodReady;
+    private boolean woodenToolsComplete;
     private float lastHealth;
     private int hurtPause;
 
@@ -69,6 +70,7 @@ public class SurvivalProgression extends Module {
         pendingLogDrop = null;
         pendingDropTicks = 0;
         woodReady = false;
+        woodenToolsComplete = false;
         hurtPause = 0;
         if (mc.player != null) lastHealth = mc.player.getHealth();
     }
@@ -79,6 +81,7 @@ public class SurvivalProgression extends Module {
         pendingDropPos = null;
         pendingLogDrop = null;
         woodReady = false;
+        woodenToolsComplete = false;
         stopMovement();
     }
 
@@ -125,7 +128,7 @@ public class SurvivalProgression extends Module {
         if (!woodReady && countLogs() >= MIN_LOGS_BEFORE_CRAFTING) woodReady = true;
         if (!woodReady && mc.player.containerMenu instanceof CraftingMenu) mc.player.closeContainer();
 
-        if (woodReady) {
+        if (woodReady && !woodenToolsComplete) {
             // Use a nearby crafting table for the wooden tool set.
             if (mc.player.containerMenu instanceof CraftingMenu) {
                 stopMovement();
@@ -332,7 +335,8 @@ public class SurvivalProgression extends Module {
             return;
         }
 
-        mc.player.closeContainer();
+        woodenToolsComplete = true;
+        if (mc.player.containerMenu instanceof CraftingMenu) mc.player.closeContainer();
         stopMovement();
     }
 
@@ -542,16 +546,66 @@ public class SurvivalProgression extends Module {
     }
 
     private void walkTo(BlockPos pos) {
-        double dx = pos.getX() + 0.5 - mc.player.getX();
-        double dz = pos.getZ() + 0.5 - mc.player.getZ();
+        BlockPos waypoint = findClearWaypoint(pos);
+        double dx = waypoint.getX() + 0.5 - mc.player.getX();
+        double dz = waypoint.getZ() + 0.5 - mc.player.getZ();
         float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-        rotateToward(yaw, targetPitch(pos));
+        rotateToward(yaw, targetPitch(waypoint));
         mc.options.keyUp.setDown(true);
         mc.options.keyDown.setDown(false);
         mc.options.keyLeft.setDown(false);
         mc.options.keyRight.setDown(false);
         mc.options.keySprint.setDown(false);
         mc.options.keyJump.setDown(mc.player.horizontalCollision);
+    }
+
+    // If the straight walking line is blocked, choose a nearby clear, supported
+    // waypoint instead of repeatedly walking into the obstacle.
+    private BlockPos findClearWaypoint(BlockPos destination) {
+        BlockPos feet = mc.player.blockPosition();
+        double dx = destination.getX() + 0.5 - mc.player.getX();
+        double dz = destination.getZ() + 0.5 - mc.player.getZ();
+        double length = Math.sqrt(dx * dx + dz * dz);
+        if (length < 0.75) return destination;
+        double nx = dx / length;
+        double nz = dz / length;
+        BlockPos obstruction = null;
+        for (double step = 0.75; step < Math.min(length, 6.0); step += 0.5) {
+            int x = Mth.floor(mc.player.getX() + nx * step);
+            int z = Mth.floor(mc.player.getZ() + nz * step);
+            BlockPos sample = new BlockPos(x, feet.getY(), z);
+            if (isMovementSolid(sample) || isMovementSolid(sample.above())) {
+                obstruction = sample;
+                break;
+            }
+        }
+        if (obstruction == null) return destination;
+
+        BlockPos left = new BlockPos(obstruction.getX() + (int) Math.round(-nz), feet.getY(),
+            obstruction.getZ() + (int) Math.round(nx));
+        BlockPos right = new BlockPos(obstruction.getX() + (int) Math.round(nz), feet.getY(),
+            obstruction.getZ() + (int) Math.round(-nx));
+        boolean leftClear = isWalkableWaypoint(left);
+        boolean rightClear = isWalkableWaypoint(right);
+        if (leftClear && rightClear) {
+            double leftDistance = left.distSqr(destination);
+            double rightDistance = right.distSqr(destination);
+            return leftDistance <= rightDistance ? left : right;
+        }
+        if (leftClear) return left;
+        if (rightClear) return right;
+        return obstruction;
+    }
+
+    private boolean isMovementSolid(BlockPos pos) {
+        BlockState state = mc.level.getBlockState(pos);
+        return !state.getCollisionShape(mc.level, pos).isEmpty();
+    }
+
+    private boolean isWalkableWaypoint(BlockPos pos) {
+        if (isMovementSolid(pos) || isMovementSolid(pos.above())) return false;
+        BlockPos support = pos.below();
+        return !mc.level.getBlockState(support).getCollisionShape(mc.level, support).isEmpty();
     }
 
     private void aimAt(BlockPos pos) {
