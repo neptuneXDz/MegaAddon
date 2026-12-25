@@ -60,6 +60,7 @@ public class SurvivalProgression extends Module {
     private boolean pendingCobblestoneDrop;
     private net.minecraft.world.item.Item pendingOreDropItem;
     private BlockPos oreTarget;
+    private Direction explorationDirection;
     private float lastHealth;
     private int hurtPause;
     private net.minecraft.client.multiplayer.ClientLevel progressLevel;
@@ -102,6 +103,7 @@ public class SurvivalProgression extends Module {
         pendingCobblestoneDrop = false;
         pendingOreDropItem = null;
         oreTarget = null;
+        explorationDirection = null;
         hurtPause = 0;
     }
 
@@ -463,7 +465,7 @@ public class SurvivalProgression extends Module {
             oreTarget = findNearestOre();
         }
         if (oreTarget == null) {
-            stopMovement();
+            exploreForOre();
             return;
         }
 
@@ -503,6 +505,59 @@ public class SurvivalProgression extends Module {
             pendingLogDrop = findPendingDrop(minedPos);
             pendingDropTicks = 40;
         }
+    }
+
+    private void exploreForOre() {
+        // Keep a stable cardinal heading so the miner advances through new,
+        // loaded blocks instead of repeatedly turning or mining in place.
+        if (explorationDirection == null) {
+            int heading = Mth.floor(mc.player.getYRot() / 90.0f + 0.5f) & 3;
+            explorationDirection = switch (heading) {
+                case 0 -> Direction.SOUTH;
+                case 1 -> Direction.WEST;
+                case 2 -> Direction.NORTH;
+                default -> Direction.EAST;
+            };
+        }
+
+        BlockPos feet = mc.player.blockPosition();
+        BlockPos next = feet.relative(explorationDirection);
+        BlockPos floor = next.below();
+        BlockState floorState = mc.level.getBlockState(floor);
+
+        // Never tunnel forward over a hole, fluid, or unsupported space.
+        if (!floorState.getFluidState().isEmpty()
+            || floorState.getCollisionShape(mc.level, floor).isEmpty()) {
+            stopMovement();
+            return;
+        }
+
+        // Make a two-block-high horizontal tunnel. Break the lower block first,
+        // then the upper block on the next tick; keep the floor and ceiling intact.
+        BlockPos lower = next;
+        BlockPos upper = next.above();
+        BlockPos obstruction = null;
+        if (!mc.level.getBlockState(lower).getCollisionShape(mc.level, lower).isEmpty()) {
+            obstruction = lower;
+        } else if (!mc.level.getBlockState(upper).getCollisionShape(mc.level, upper).isEmpty()) {
+            obstruction = upper;
+        }
+
+        if (obstruction != null) {
+            BlockState state = mc.level.getBlockState(obstruction);
+            if (!BlockUtils.canBreak(obstruction, state)) {
+                stopMovement();
+                return;
+            }
+            stopMovement();
+            aimAt(obstruction);
+            BlockUtils.breakBlock(obstruction, true);
+            return;
+        }
+
+        // Ore is rescanned every tick by mineNearestOre(); once newly exposed or
+        // newly loaded, it takes priority over continuing the exploratory tunnel.
+        walkTo(next);
     }
 
     private void equipStonePickaxe() {
