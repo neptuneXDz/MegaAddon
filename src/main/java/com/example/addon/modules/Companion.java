@@ -2,6 +2,7 @@ package com.example.addon.modules;
 
 import com.example.addon.AddonTemplate;
 import meteordevelopment.meteorclient.events.game.ReceiveMessageEvent;
+import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
@@ -195,9 +196,7 @@ public class Companion extends Module {
     }
 
     private void notify(String message) {
-        if (mc.gui != null) mc.gui.getChat().addMessage(
-            Component.literal("§8[§bCompanion§8] §f" + message)
-        );
+        ChatUtils.sendMsg(Component.literal("§8[§bCompanion§8] §f" + message));
     }
 
     @EventHandler
