@@ -8,15 +8,24 @@ import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
+import meteordevelopment.meteorclient.utils.player.FindItemResult;
+import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class SurvivalProgression extends Module {
     private final Setting<Integer> woodTarget = settings.getDefaultGroup().add(new IntSetting.Builder()
@@ -43,7 +52,7 @@ public class SurvivalProgression extends Module {
     private int hurtPause;
 
     public SurvivalProgression() {
-        super(AddonTemplate.CATEGORY, "survival", "Autonomously gathers starter wood as the first stage of survival progression. Later stages will add crafting, mining and equipment upgrades.");
+        super(AddonTemplate.CATEGORY, "survival", "Gathers wood, crafts a crafting table and makes a complete set of wooden tools. Stone progression is the next stage.");
     }
 
     @Override
@@ -74,10 +83,27 @@ public class SurvivalProgression extends Module {
             return;
         }
 
-        // Finish this milestone as soon as a crafting table is in the inventory.
+        // Use a nearby crafting table for the wooden tool set.
+        if (mc.player.containerMenu instanceof CraftingMenu) {
+            stopMovement();
+            target = null;
+            progressWoodenTools();
+            return;
+        }
+
+        BlockPos placedTable = findPlacedCraftingTable();
+        if (placedTable != null) {
+            stopMovement();
+            target = null;
+            openCraftingTable(placedTable);
+            return;
+        }
+
+        // Place the crafted table before attempting recipes that need a 3x3 grid.
         if (hasCraftingTable()) {
             stopMovement();
             target = null;
+            placeCraftingTable();
             return;
         }
 
@@ -173,6 +199,202 @@ public class SurvivalProgression extends Module {
         for (int slot = 1; slot <= 4; slot++) clickInventorySlot(slot, 1, ContainerInput.PICKUP);
         clickInventorySlot(plankSlot, 0, ContainerInput.PICKUP);
         clickInventorySlot(0, 0, ContainerInput.QUICK_MOVE);
+    }
+
+    private void progressWoodenTools() {
+        if (countLogs() > 0) {
+            craftPlanksAtTable();
+            return;
+        }
+
+        if (!hasItem(Items.STICK)) {
+            if (countPlanks() >= 2) craftRecipe(new int[] {2, 5}, new ItemStack[] {
+                new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS)
+            });
+            return;
+        }
+
+        if (!hasItem(Items.WOODEN_PICKAXE)) {
+            if (countPlanks() >= 3 && countItem(Items.STICK) >= 2) {
+                craftRecipe(new int[] {1, 2, 3, 5, 8}, new ItemStack[] {
+                    new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                    new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.STICK),
+                    new ItemStack(Items.STICK)
+                });
+            }
+            return;
+        }
+
+        if (!hasItem(Items.WOODEN_AXE)) {
+            if (countPlanks() >= 3 && countItem(Items.STICK) >= 2) {
+                craftRecipe(new int[] {2, 3, 5, 6, 8}, new ItemStack[] {
+                    new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                    new ItemStack(Items.STICK), new ItemStack(Items.OAK_PLANKS),
+                    new ItemStack(Items.STICK)
+                });
+            }
+            return;
+        }
+
+        if (!hasItem(Items.WOODEN_SHOVEL)) {
+            if (countPlanks() >= 1 && countItem(Items.STICK) >= 2) {
+                craftRecipe(new int[] {2, 5, 8}, new ItemStack[] {
+                    new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.STICK),
+                    new ItemStack(Items.STICK)
+                });
+            }
+            return;
+        }
+
+        if (!hasItem(Items.WOODEN_SWORD)) {
+            if (countPlanks() >= 2 && countItem(Items.STICK) >= 1) {
+                craftRecipe(new int[] {2, 5, 8}, new ItemStack[] {
+                    new ItemStack(Items.OAK_PLANKS), new ItemStack(Items.OAK_PLANKS),
+                    new ItemStack(Items.STICK)
+                });
+            }
+            return;
+        }
+
+        mc.player.closeContainer();
+        stopMovement();
+    }
+
+    private boolean hasItem(net.minecraft.world.item.Item item) {
+        return countItem(item) > 0;
+    }
+
+    private int countItem(net.minecraft.world.item.Item item) {
+        int count = 0;
+        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = mc.player.getInventory().getItem(i);
+            if (!stack.isEmpty() && stack.is(item)) count += stack.getCount();
+        }
+        return count;
+    }
+
+    private void craftPlanksAtTable() {
+        var menu = mc.player.containerMenu;
+        if (!craftingGridIsEmpty(menu, 9)) return;
+        int logSlot = findMenuItemSlot(ItemTags.LOGS, 10, 45);
+        if (logSlot == -1) return;
+        clickMenuSlot(logSlot, 0, ContainerInput.PICKUP);
+        clickMenuSlot(1, 1, ContainerInput.PICKUP);
+        clickMenuSlot(logSlot, 0, ContainerInput.PICKUP);
+        clickMenuSlot(0, 0, ContainerInput.QUICK_MOVE);
+    }
+
+    private void craftRecipe(int[] gridSlots, ItemStack[] ingredients) {
+        var menu = mc.player.containerMenu;
+        if (!craftingGridIsEmpty(menu, 9) || gridSlots.length != ingredients.length) return;
+
+        for (int i = 0; i < gridSlots.length; i++) {
+            ItemStack ingredient = ingredients[i];
+            int source = findMenuItemSlot(ingredient.getItem(), 10, 45);
+            if (source == -1) return;
+            clickMenuSlot(source, 0, ContainerInput.PICKUP);
+            clickMenuSlot(gridSlots[i], 1, ContainerInput.PICKUP);
+            clickMenuSlot(source, 0, ContainerInput.PICKUP);
+        }
+        clickMenuSlot(0, 0, ContainerInput.QUICK_MOVE);
+    }
+
+    private int findMenuItemSlot(net.minecraft.world.item.Item item, int first, int last) {
+        var menu = mc.player.containerMenu;
+        for (int slot = first; slot <= last; slot++) {
+            ItemStack stack = menu.getSlot(slot).getItem();
+            if (!stack.isEmpty() && stack.is(item)) return slot;
+        }
+        return -1;
+    }
+
+    private int findMenuItemSlot(net.minecraft.tags.TagKey<net.minecraft.world.item.Item> tag, int first, int last) {
+        var menu = mc.player.containerMenu;
+        for (int slot = first; slot <= last; slot++) {
+            ItemStack stack = menu.getSlot(slot).getItem();
+            if (!stack.isEmpty() && stack.is(tag)) return slot;
+        }
+        return -1;
+    }
+
+    private boolean craftingGridIsEmpty(net.minecraft.world.inventory.AbstractContainerMenu menu, int size) {
+        if (!menu.getCarried().isEmpty()) return false;
+        for (int slot = 1; slot <= size; slot++) {
+            if (!menu.getSlot(slot).getItem().isEmpty()) return false;
+        }
+        return true;
+    }
+
+    private void clickMenuSlot(int slot, int button, ContainerInput type) {
+        mc.gameMode.handleContainerInput(
+            mc.player.containerMenu.containerId, slot, button, type, mc.player);
+    }
+
+    private BlockPos findPlacedCraftingTable() {
+        BlockPos origin = mc.player.blockPosition();
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (int x = -8; x <= 8; x++) {
+            for (int y = -3; y <= 3; y++) {
+                for (int z = -8; z <= 8; z++) {
+                    BlockPos pos = origin.offset(x, y, z);
+                    if (!mc.level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) continue;
+                    double distance = mc.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                    if (distance < bestDistance) {
+                        bestDistance = distance;
+                        best = pos.immutable();
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private void openCraftingTable(BlockPos pos) {
+        if (mc.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 36) return;
+        Vec3 hitPos = Vec3.atCenterOf(pos).add(0, 0.5, 0);
+        BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, pos, false);
+        mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+    }
+
+    private void placeCraftingTable() {
+        FindItemResult table = InvUtils.findInHotbar(Items.CRAFTING_TABLE);
+        if (!table.found()) {
+            FindItemResult inventoryTable = InvUtils.find(Items.CRAFTING_TABLE);
+            if (!inventoryTable.found()) return;
+            int hotbarSlot = -1;
+            for (int i = 0; i < 9; i++) {
+                if (mc.player.getInventory().getItem(i).isEmpty()) { hotbarSlot = i; break; }
+            }
+            if (hotbarSlot == -1) hotbarSlot = mc.player.getInventory().getSelectedSlot();
+            InvUtils.move().from(inventoryTable.slot()).toHotbar(hotbarSlot);
+            table = InvUtils.findInHotbar(Items.CRAFTING_TABLE);
+            if (!table.found()) return;
+        }
+
+        int previousSlot = mc.player.getInventory().getSelectedSlot();
+        InvUtils.swap(table.slot(), false);
+
+        BlockPos origin = mc.player.blockPosition();
+        boolean placed = false;
+        for (int radius = 1; radius <= 2 && !placed; radius++) {
+            for (int dx = -radius; dx <= radius && !placed; dx++) {
+                for (int dz = -radius; dz <= radius && !placed; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    BlockPos targetPos = origin.offset(dx, 0, dz);
+                    BlockPos support = targetPos.below();
+                    if (!mc.level.getBlockState(targetPos).canBeReplaced()) continue;
+                    if (mc.player.getBoundingBox().intersects(new AABB(targetPos))) continue;
+                    if (!mc.level.getBlockState(support).isFaceSturdy(mc.level, support, Direction.UP)) continue;
+
+                    BlockHitResult hit = new BlockHitResult(
+                        Vec3.atCenterOf(support).add(0, 0.5, 0), Direction.UP, support, false);
+                    InteractionResult result = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+                    if (result.consumesAction()) placed = true;
+                }
+            }
+        }
+        InvUtils.swap(previousSlot, false);
     }
 
     private int countLogs() {
