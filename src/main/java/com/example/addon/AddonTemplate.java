@@ -31,7 +31,6 @@ import com.example.addon.modules.AreaTools;
 import com.example.addon.modules.StunSlam;
 import com.example.addon.modules.ShieldPunish;
 import com.example.addon.modules.Companion;
-import com.example.addon.modules.SurvivalProgression;
 import orbiter.modules.misc.AntiStaff;
 import orbiter.modules.misc.EnchCracker;
 import orbiter.modules.misc.ItemStealer;
@@ -103,7 +102,6 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new StunSlam());
         Modules.get().add(new ShieldPunish());
         Modules.get().add(new Companion());
-        Modules.get().add(new SurvivalProgression());
 
         // Commands
         Commands.add(new CommandExample());
