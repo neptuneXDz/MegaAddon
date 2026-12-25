@@ -22,6 +22,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -48,6 +49,9 @@ public class SurvivalProgression extends Module {
         .defaultValue(true).build());
 
     private BlockPos target;
+    private BlockPos pendingDropPos;
+    private ItemEntity pendingLogDrop;
+    private int pendingDropTicks;
     private float lastHealth;
     private int hurtPause;
 
@@ -58,6 +62,9 @@ public class SurvivalProgression extends Module {
     @Override
     public void onActivate() {
         target = null;
+        pendingDropPos = null;
+        pendingLogDrop = null;
+        pendingDropTicks = 0;
         hurtPause = 0;
         if (mc.player != null) lastHealth = mc.player.getHealth();
     }
@@ -65,6 +72,8 @@ public class SurvivalProgression extends Module {
     @Override
     public void onDeactivate() {
         target = null;
+        pendingDropPos = null;
+        pendingLogDrop = null;
         stopMovement();
     }
 
@@ -80,6 +89,30 @@ public class SurvivalProgression extends Module {
         if (hurtPause > 0) {
             hurtPause--;
             stopMovement();
+            return;
+        }
+
+        // Collect each log drop before moving on to another tree or crafting.
+        if (pendingDropPos != null) {
+            if (pendingLogDrop == null || pendingLogDrop.isRemoved() || !pendingLogDrop.isAlive()) {
+                pendingLogDrop = findLogDrop(pendingDropPos);
+            }
+
+            if (pendingLogDrop != null && pendingLogDrop.isAlive()) {
+                double dropDistance = mc.player.distanceToSqr(pendingLogDrop.position());
+                if (dropDistance > 2.25) {
+                    walkTo(BlockPos.containing(pendingLogDrop.position()));
+                } else {
+                    stopMovement();
+                }
+                return;
+            }
+
+            stopMovement();
+            if (--pendingDropTicks <= 0) {
+                pendingDropPos = null;
+                pendingLogDrop = null;
+            }
             return;
         }
 
@@ -134,8 +167,14 @@ public class SurvivalProgression extends Module {
         } else {
             stopMovement();
             aimAt(target);
+            BlockPos minedPos = target.immutable();
             BlockUtils.breakBlock(target, true);
-            if (mc.level.getBlockState(target).isAir()) target = null;
+            if (mc.level.getBlockState(target).isAir()) {
+                target = null;
+                pendingDropPos = minedPos;
+                pendingLogDrop = findLogDrop(minedPos);
+                pendingDropTicks = 40;
+            }
         }
     }
 
@@ -416,6 +455,22 @@ public class SurvivalProgression extends Module {
             if (!stack.isEmpty() && stack.is(ItemTags.LOGS)) count += stack.getCount();
         }
         return count;
+    }
+
+    private ItemEntity findLogDrop(BlockPos minedPos) {
+        AABB searchArea = new AABB(minedPos).inflate(5.0);
+        ItemEntity best = null;
+        double bestDistance = Double.MAX_VALUE;
+
+        for (ItemEntity item : mc.level.getEntitiesOfClass(ItemEntity.class, searchArea,
+            entity -> entity.isAlive() && !entity.getItem().isEmpty() && entity.getItem().is(ItemTags.LOGS))) {
+            double distance = item.distanceToSqr(Vec3.atCenterOf(minedPos));
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = item;
+            }
+        }
+        return best;
     }
 
     private BlockPos findNearestLog() {
