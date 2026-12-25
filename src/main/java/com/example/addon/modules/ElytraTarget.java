@@ -36,7 +36,9 @@ public class ElytraTarget extends Module {
         .defaultValue()
         .onlyAttackable()
         .build());
-    private final Setting<Boolean> targetPlayers = sgGeneral.add(new BoolSetting.Builder()\n        .name("players").description("Allow targeting players in addition to the selected entity types.").defaultValue(true).build());\n    private final Setting<Boolean> targetFriends = sgGeneral.add(new BoolSetting.Builder()
+    private final Setting<Boolean> targetPlayers = sgGeneral.add(new BoolSetting.Builder()
+        .name("players").description("Allow targeting players in addition to the selected entity types.").defaultValue(true).build());
+    private final Setting<Boolean> targetFriends = sgGeneral.add(new BoolSetting.Builder()
         .name("target-friends").description("Allow targeting friends.").defaultValue(false).build());
     private final Setting<Double> radius = sgGeneral.add(new DoubleSetting.Builder()
         .name("radius").description("Maximum target distance.").defaultValue(64).range(1, 256).sliderMax(256).build());
