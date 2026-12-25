@@ -54,6 +54,7 @@ public class SurvivalProgression extends Module {
     private BlockPos pendingDropPos;
     private ItemEntity pendingLogDrop;
     private int pendingDropTicks;
+    private boolean woodReady;
     private float lastHealth;
     private int hurtPause;
 
@@ -67,6 +68,7 @@ public class SurvivalProgression extends Module {
         pendingDropPos = null;
         pendingLogDrop = null;
         pendingDropTicks = 0;
+        woodReady = false;
         hurtPause = 0;
         if (mc.player != null) lastHealth = mc.player.getHealth();
     }
@@ -76,6 +78,7 @@ public class SurvivalProgression extends Module {
         target = null;
         pendingDropPos = null;
         pendingLogDrop = null;
+        woodReady = false;
         stopMovement();
     }
 
@@ -118,28 +121,34 @@ public class SurvivalProgression extends Module {
             return;
         }
 
-        // Use a nearby crafting table for the wooden tool set.
-        if (mc.player.containerMenu instanceof CraftingMenu) {
-            stopMovement();
-            target = null;
-            progressWoodenTools();
-            return;
-        }
+        // Require seven collected logs before opening or using any crafting table.
+        if (!woodReady && countLogs() >= MIN_LOGS_BEFORE_CRAFTING) woodReady = true;
+        if (!woodReady && mc.player.containerMenu instanceof CraftingMenu) mc.player.closeContainer();
 
-        BlockPos placedTable = findPlacedCraftingTable();
-        if (placedTable != null) {
-            stopMovement();
-            target = null;
-            openCraftingTable(placedTable);
-            return;
-        }
+        if (woodReady) {
+            // Use a nearby crafting table for the wooden tool set.
+            if (mc.player.containerMenu instanceof CraftingMenu) {
+                stopMovement();
+                target = null;
+                progressWoodenTools();
+                return;
+            }
 
-        // Place the crafted table before attempting recipes that need a 3x3 grid.
-        if (hasCraftingTable()) {
-            stopMovement();
-            target = null;
-            placeCraftingTable();
-            return;
+            BlockPos placedTable = findPlacedCraftingTable();
+            if (placedTable != null) {
+                stopMovement();
+                target = null;
+                openCraftingTable(placedTable);
+                return;
+            }
+
+            // Place the crafted table before attempting recipes that need a 3x3 grid.
+            if (hasCraftingTable()) {
+                stopMovement();
+                target = null;
+                placeCraftingTable();
+                return;
+            }
         }
 
         // Do not craft anything until at least seven logs have been collected.
