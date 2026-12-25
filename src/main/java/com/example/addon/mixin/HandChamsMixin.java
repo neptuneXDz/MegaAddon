@@ -21,7 +21,7 @@ public abstract class HandChamsMixin {
         method = "submitHand",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/rendertype/RenderTypes;entityTranslucent(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/rendertype/RenderType;")
     )
-    private RenderType megaaddon$handTexture(RenderType original, Identifier skinTexture) {
+    private RenderType megaaddon$handTexture(RenderType original, com.mojang.blaze3d.vertex.PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, Identifier skinTexture, ModelPart arm, boolean hasSleeve) {
         HandChams module = Modules.get().get(HandChams.class);
         if (!module.isActive()) return original;
         Identifier texture = module.keepTexture.get() ? skinTexture : meteordevelopment.meteorclient.systems.modules.render.Chams.BLANK;
