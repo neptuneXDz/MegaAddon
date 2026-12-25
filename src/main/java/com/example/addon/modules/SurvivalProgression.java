@@ -455,6 +455,112 @@ public class SurvivalProgression extends Module {
         }
     }
 
+    private void mineNearestOre() {
+        equipStonePickaxe();
+
+        if (oreTarget == null || !isOreBlock(oreTarget)
+            || !BlockUtils.canBreak(oreTarget, mc.level.getBlockState(oreTarget))) {
+            oreTarget = findNearestOre();
+        }
+        if (oreTarget == null) {
+            stopMovement();
+            return;
+        }
+
+        BlockPos obstruction = findPathObstruction(Vec3.atCenterOf(oreTarget), oreTarget);
+        if (obstruction != null && BlockUtils.canBreak(obstruction, mc.level.getBlockState(obstruction))) {
+            double distance = mc.player.distanceToSqr(
+                obstruction.getX() + 0.5, obstruction.getY() + 0.5, obstruction.getZ() + 0.5);
+            if (distance > 16.0) {
+                BlockPos approach = findAdjacentStandPosition(obstruction);
+                if (approach != null) walkTo(approach);
+                else stopMovement();
+            } else {
+                stopMovement();
+                aimAt(obstruction);
+                BlockUtils.breakBlock(obstruction, true);
+            }
+            return;
+        }
+
+        double distanceSq = mc.player.distanceToSqr(
+            oreTarget.getX() + 0.5, oreTarget.getY() + 0.5, oreTarget.getZ() + 0.5);
+        if (distanceSq > approachDistance.get() * approachDistance.get()) {
+            walkTo(oreTarget);
+            return;
+        }
+
+        stopMovement();
+        aimAt(oreTarget);
+        BlockPos minedPos = oreTarget.immutable();
+        net.minecraft.world.item.Item expectedDrop = isCoalOre(oreTarget) ? Items.COAL : Items.RAW_IRON;
+        BlockUtils.breakBlock(oreTarget, true);
+        if (mc.level.getBlockState(minedPos).isAir()) {
+            oreTarget = null;
+            pendingDropPos = minedPos;
+            pendingCobblestoneDrop = false;
+            pendingOreDropItem = expectedDrop;
+            pendingLogDrop = findPendingDrop(minedPos);
+            pendingDropTicks = 40;
+        }
+    }
+
+    private void equipStonePickaxe() {
+        FindItemResult hotbarPickaxe = InvUtils.findInHotbar(Items.STONE_PICKAXE);
+        if (hotbarPickaxe.found()) {
+            if (mc.player.getInventory().getSelectedSlot() != hotbarPickaxe.slot()) {
+                InvUtils.swap(hotbarPickaxe.slot(), false);
+            }
+            return;
+        }
+        FindItemResult inventoryPickaxe = InvUtils.find(Items.STONE_PICKAXE);
+        if (!inventoryPickaxe.found()) return;
+        int hotbarSlot = mc.player.getInventory().getSelectedSlot();
+        InvUtils.move().from(inventoryPickaxe.slot()).toHotbar(hotbarSlot);
+        FindItemResult movedPickaxe = InvUtils.findInHotbar(Items.STONE_PICKAXE);
+        if (movedPickaxe.found()) InvUtils.swap(movedPickaxe.slot(), false);
+    }
+
+    private BlockPos findNearestOre() {
+        BlockPos origin = mc.player.blockPosition();
+        BlockPos best = null;
+        double bestDistance = Double.MAX_VALUE;
+        int radius = 24;
+        int yRange = 12;
+        for (int x = -radius; x <= radius; x++) {
+            for (int y = -yRange; y <= yRange; y++) {
+                for (int z = -radius; z <= radius; z++) {
+                    BlockPos pos = origin.offset(x, y, z);
+                    if (!isOreBlock(pos)) continue;
+                    BlockState state = mc.level.getBlockState(pos);
+                    if (!BlockUtils.canBreak(pos, state)) continue;
+                    double distance = mc.player.distanceToSqr(
+                        pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+                    if (distance < bestDistance) {
+                        bestDistance = distance;
+                        best = pos.immutable();
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private boolean isOreBlock(BlockPos pos) {
+        if (mc.level == null) return false;
+        BlockState state = mc.level.getBlockState(pos);
+        return state.is(net.minecraft.world.level.block.Blocks.COAL_ORE)
+            || state.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_COAL_ORE)
+            || state.is(net.minecraft.world.level.block.Blocks.IRON_ORE)
+            || state.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_IRON_ORE);
+    }
+
+    private boolean isCoalOre(BlockPos pos) {
+        BlockState state = mc.level.getBlockState(pos);
+        return state.is(net.minecraft.world.level.block.Blocks.COAL_ORE)
+            || state.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_COAL_ORE);
+    }
+
     private void equipWoodenPickaxe() {
         FindItemResult hotbarPickaxe = InvUtils.findInHotbar(Items.WOODEN_PICKAXE);
         if (hotbarPickaxe.found()) {
