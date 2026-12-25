@@ -140,24 +140,29 @@ public class SurvivalProgression extends Module {
                 stopMovement();
                 target = null;
                 if (!woodenToolsComplete) progressWoodenTools();
-                else progressStoneTools();
+                else if (countCobblestone() >= 14) progressStoneTools();
+                else mc.player.closeContainer();
                 return;
             }
 
-            BlockPos placedTable = findPlacedCraftingTable();
-            if (placedTable != null) {
-                stopMovement();
-                target = null;
-                openCraftingTable(placedTable);
-                return;
-            }
+            // Keep the crafting table closed while collecting cobblestone.
+            // Reopen it only once the fourteen-block reserve is ready.
+            if (!woodenToolsComplete || countCobblestone() >= 14) {
+                BlockPos placedTable = findPlacedCraftingTable();
+                if (placedTable != null) {
+                    stopMovement();
+                    target = null;
+                    openCraftingTable(placedTable);
+                    return;
+                }
 
-            // Place the crafted table before attempting recipes that need a 3x3 grid.
-            if (hasCraftingTable()) {
-                stopMovement();
-                target = null;
-                placeCraftingTable();
-                return;
+                // Place the crafted table before attempting recipes that need a 3x3 grid.
+                if (hasCraftingTable()) {
+                    stopMovement();
+                    target = null;
+                    placeCraftingTable();
+                    return;
+                }
             }
         }
 
