@@ -10,7 +10,8 @@
     "NoTextureRotationMixin",
     "HandledScreenAccessor",
     "EnchantTableUseMixin",
-    "UiUtilsContainerMixin"
+    "UiUtilsContainerMixin",
+    "HandChamsMixin"
   ],
   "injectors": {
     "defaultRequire": 1
