@@ -26,9 +26,11 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 
 public class SurvivalProgression extends Module {
+    private static final int MIN_LOGS_BEFORE_CRAFTING = 7;
     private final Setting<Integer> woodTarget = settings.getDefaultGroup().add(new IntSetting.Builder()
         .name("wood-target").description("Stop gathering logs after reaching this amount.")
         .defaultValue(16).range(4, 64).sliderRange(4, 32).build());
@@ -140,8 +142,9 @@ public class SurvivalProgression extends Module {
             return;
         }
 
-        // Convert gathered logs into planks, then use four planks in the 2x2 inventory grid.
-        if (countLogs() > 0) {
+        // Do not craft anything until at least seven logs have been collected.
+        // This reserves enough wood for the crafting table and the complete wooden tool set.
+        if (countLogs() >= MIN_LOGS_BEFORE_CRAFTING) {
             stopMovement();
             craftPlanksFromLog();
             return;
@@ -157,6 +160,21 @@ public class SurvivalProgression extends Module {
         }
         if (target == null) {
             stopMovement();
+            return;
+        }
+
+        // Clear leaf blocks that obstruct the direct route or view to the selected log.
+        BlockPos leafObstruction = findLeafObstruction(target);
+        if (leafObstruction != null) {
+            double leafDistanceSq = mc.player.distanceToSqr(
+                leafObstruction.getX() + 0.5, leafObstruction.getY() + 0.5, leafObstruction.getZ() + 0.5);
+            if (leafDistanceSq > approachDistance.get() * approachDistance.get()) {
+                walkTo(leafObstruction);
+            } else {
+                stopMovement();
+                aimAt(leafObstruction);
+                BlockUtils.breakBlock(leafObstruction, true);
+            }
             return;
         }
 
@@ -471,6 +489,18 @@ public class SurvivalProgression extends Module {
             }
         }
         return best;
+    }
+
+    private BlockPos findLeafObstruction(BlockPos logPos) {
+        Vec3 start = mc.player.getEyePosition();
+        Vec3 end = Vec3.atCenterOf(logPos);
+        BlockHitResult hit = mc.level.clip(new ClipContext(
+            start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
+        BlockPos hitPos = hit.getBlockPos();
+        if (!mc.level.getBlockState(hitPos).is(BlockTags.LEAVES)) return null;
+        if (!BlockUtils.canBreak(hitPos, mc.level.getBlockState(hitPos))) return null;
+        return hitPos.immutable();
     }
 
     private BlockPos findNearestLog() {
