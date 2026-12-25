@@ -434,7 +434,12 @@ public class SurvivalProgression extends Module {
     }
 
     private boolean isShaftBlock(BlockState state) {
+        // Stone variants are mined as obstacles to continue the shaft, but only
+        // regular stone is counted as a cobblestone-producing block.
         return isCobblestoneSource(state)
+            || state.is(net.minecraft.world.level.block.Blocks.ANDESITE)
+            || state.is(net.minecraft.world.level.block.Blocks.DIORITE)
+            || state.is(net.minecraft.world.level.block.Blocks.GRANITE)
             || state.is(net.minecraft.world.level.block.Blocks.DIRT)
             || state.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)
             || state.is(net.minecraft.world.level.block.Blocks.COARSE_DIRT)
@@ -445,10 +450,9 @@ public class SurvivalProgression extends Module {
     }
 
     private boolean isCobblestoneSource(BlockState state) {
-        return state.is(net.minecraft.world.level.block.Blocks.STONE)
-            || state.is(net.minecraft.world.level.block.Blocks.ANDESITE)
-            || state.is(net.minecraft.world.level.block.Blocks.DIORITE)
-            || state.is(net.minecraft.world.level.block.Blocks.GRANITE);
+        // Regular stone drops cobblestone. Andesite, diorite and granite drop
+        // themselves, so mine them only to get through to more stone.
+        return state.is(net.minecraft.world.level.block.Blocks.STONE);
     }
 
     private boolean hasItem(net.minecraft.world.item.Item item) {
