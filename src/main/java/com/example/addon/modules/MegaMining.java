@@ -281,7 +281,7 @@ public class MegaMining extends Module {
     // Lightweight built-in steering; avoids an external pathfinder dependency.
     // Approaches the ore in a straight line and stops close enough for mining.
     private void updateWalking() {
-        if (mc.player == null || !walkToOre.get() || activeOre == null || mc.screen != null) {
+        if (mc.player == null || !walkToOre.get() || activeOre == null) {
             stopWalking();
             return;
         }
