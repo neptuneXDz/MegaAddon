@@ -12,6 +12,7 @@ import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
+import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
@@ -122,7 +123,7 @@ public class MegaMining extends Module {
         minedBlocks = 0;
         previousSlot = -1;
         goalMessageSent = false;
-        message("Ore Hunt started. Searching for " + targetCount.get() + " selected target blocks.");
+        ChatUtils.sendMsg(Component.literal("Ore Hunt started. Searching for " + targetCount.get() + " selected target blocks."));
     }
 
     @Override
@@ -174,8 +175,8 @@ public class MegaMining extends Module {
         if (!targets.get().contains(event.oldState.getBlock())) return;
 
         minedBlocks++;
-        message("Mined " + event.oldState.getBlock().getName().getString()
-            + " | Progress: " + minedBlocks + "/" + targetCount.get());
+        ChatUtils.sendMsg(Component.literal("Mined " + event.oldState.getBlock().getName().getString()
+            + " | Progress: " + minedBlocks + "/" + targetCount.get()));
 
         activeTarget = null;
         restoreSlot();
@@ -237,7 +238,7 @@ public class MegaMining extends Module {
     private void finishGoal() {
         if (goalMessageSent) return;
         goalMessageSent = true;
-        message("Mining goal reached: " + minedBlocks + "/" + targetCount.get() + " target blocks mined.");
+        ChatUtils.sendMsg(Component.literal("Mining goal reached: " + minedBlocks + "/" + targetCount.get() + " target blocks mined."));
         if (stopAtGoal.get()) toggle();
     }
 }
