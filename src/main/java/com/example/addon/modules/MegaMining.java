@@ -117,6 +117,7 @@ public class MegaMining extends Module {
     private int minedBlocks;
     private int previousSlot = -1;
     private boolean goalMessageSent;
+    private boolean walkingForced;
 
     public MegaMining() {
         super(AddonTemplate.CATEGORY, "mega-mining",
@@ -156,8 +157,6 @@ public class MegaMining extends Module {
             stopWalking();
         }
 
-        updateWalking();
-
         if (activeTarget != null) {
             BlockState state = mc.level.getBlockState(activeTarget);
             if (state.isAir() || !BlockUtils.canBreak(activeTarget, state)) {
@@ -168,6 +167,7 @@ public class MegaMining extends Module {
                     activeTarget = null;
                     restoreSlot();
                 } else {
+                    updateWalking(true);
                     BlockUtils.breakBlock(activeTarget, true);
                     return;
                 }
@@ -194,6 +194,7 @@ public class MegaMining extends Module {
             return;
         }
 
+        updateWalking(true);
         activeTarget = nextBlock;
         if (autoTool.get()) selectBestTool(mc.level.getBlockState(nextBlock));
         BlockUtils.breakBlock(nextBlock, true);
@@ -213,6 +214,7 @@ public class MegaMining extends Module {
         activeTarget = null;
         if (targets.get().contains(event.oldState.getBlock())) {
             activeOre = null;
+            scanTicks = scanInterval.get() - 1;
             stopWalking();
         }
         restoreSlot();
@@ -291,8 +293,8 @@ public class MegaMining extends Module {
 
     // Lightweight built-in steering; avoids an external pathfinder dependency.
     // Approaches the ore in a straight line and stops close enough for mining.
-    private void updateWalking() {
-        if (mc.player == null || !walkToOre.get() || activeOre == null) {
+    private void updateWalking(boolean hasReachableTarget) {
+        if (mc.player == null || !walkToOre.get() || activeOre == null || !hasReachableTarget) {
             stopWalking();
             return;
         }
@@ -308,10 +310,17 @@ public class MegaMining extends Module {
         float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
         mc.player.setYRot(yaw);
         mc.options.keyUp.setDown(true);
+        walkingForced = true;
     }
 
     private void stopWalking() {
-        if (mc.options != null) mc.options.keyUp.setDown(false);
+        // Only release the key if MegaMining was the code that pressed it.
+        // In particular, don't continually clear the player's own forward input
+        // when there is no reachable block for the module to mine.
+        if (mc.options != null && walkingForced) {
+            mc.options.keyUp.setDown(false);
+            walkingForced = false;
+        }
     }
 
     private boolean isWithinRange(BlockPos pos) {
