@@ -61,7 +61,7 @@ public class MegaMining extends Module {
 
     private final Setting<Integer> range = sgGeneral.add(new IntSetting.Builder()
         .name("search-range")
-        .description("Maximum distance to search around you for target blocks.")
+        .description("Maximum distance to search around you for target blocks, including ores behind mineable blocks.")
         .defaultValue(6)
         .min(2)
         .sliderRange(2, 12)
@@ -143,7 +143,7 @@ public class MegaMining extends Module {
 
         if (activeTarget != null) {
             BlockState state = mc.level.getBlockState(activeTarget);
-            if (state.isAir() || !targets.get().contains(state.getBlock()) || !BlockUtils.canBreak(activeTarget, state)) {
+            if (state.isAir() || !BlockUtils.canBreak(activeTarget, state)) {
                 activeTarget = null;
                 restoreSlot();
             } else {
@@ -163,20 +163,26 @@ public class MegaMining extends Module {
         BlockPos nearest = findNearestTarget();
         if (nearest == null) return;
 
-        activeTarget = nearest;
-        if (autoTool.get()) selectBestTool(mc.level.getBlockState(nearest));
-        BlockUtils.breakBlock(nearest, true);
+        BlockPos nextBlock = findNextBlockToward(nearest);
+        if (nextBlock == null) return;
+
+        activeTarget = nextBlock;
+        if (autoTool.get()) selectBestTool(mc.level.getBlockState(nextBlock));
+        BlockUtils.breakBlock(nextBlock, true);
     }
 
     @EventHandler
     private void onBlockUpdate(BlockUpdateEvent event) {
         if (activeTarget == null || !activeTarget.equals(event.pos)) return;
         if (event.oldState.isAir() || !event.newState.isAir()) return;
-        if (!targets.get().contains(event.oldState.getBlock())) return;
 
-        minedBlocks++;
-        ChatUtils.sendMsg(Component.literal("Mined " + event.oldState.getBlock().getName().getString()
-            + " | Progress: " + minedBlocks + "/" + targetCount.get()));
+        if (targets.get().contains(event.oldState.getBlock())) {
+            minedBlocks++;
+            ChatUtils.sendMsg(Component.literal("Mined " + event.oldState.getBlock().getName().getString()
+                + " | Progress: " + minedBlocks + "/" + targetCount.get()));
+        } else {
+            ChatUtils.sendMsg(Component.literal("Cleared obstruction. Continuing towards ore..."));
+        }
 
         activeTarget = null;
         restoreSlot();
@@ -205,7 +211,7 @@ public class MegaMining extends Module {
 
                     BlockPos pos = origin.offset(x, y, z);
                     BlockState state = mc.level.getBlockState(pos);
-                    if (!targets.get().contains(state.getBlock()) || !BlockUtils.canBreak(pos, state)) continue;
+                    if (!targets.get().contains(state.getBlock())) continue;
 
                     nearest = pos.immutable();
                     nearestDistance = distance;
@@ -213,6 +219,39 @@ public class MegaMining extends Module {
             }
         }
         return nearest;
+    }
+
+
+    // Finds the first solid block between the player's eyes and the selected ore.
+    // Mining one obstruction at a time lets the next scan advance the tunnel naturally.
+    private BlockPos findNextBlockToward(BlockPos target) {
+        var eye = mc.player.getEyePosition();
+        double tx = target.getX() + 0.5;
+        double ty = target.getY() + 0.5;
+        double tz = target.getZ() + 0.5;
+        double dx = tx - eye.x;
+        double dy = ty - eye.y;
+        double dz = tz - eye.z;
+        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        int steps = Math.max(1, (int) Math.ceil(distance * 10));
+        BlockPos previous = null;
+
+        for (int i = 1; i <= steps; i++) {
+            double t = (double) i / steps;
+            BlockPos pos = BlockPos.containing(
+                eye.x + dx * t,
+                eye.y + dy * t,
+                eye.z + dz * t
+            );
+            if (pos.equals(previous)) continue;
+            previous = pos;
+
+            BlockState state = mc.level.getBlockState(pos);
+            if (state.isAir() || state.getCollisionShape(mc.level, pos).isEmpty()) continue;
+            if (!BlockUtils.canBreak(pos, state)) return null;
+            return pos.immutable();
+        }
+        return null;
     }
 
     private boolean isWithinRange(BlockPos pos) {
