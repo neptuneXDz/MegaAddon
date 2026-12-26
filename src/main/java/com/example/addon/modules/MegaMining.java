@@ -77,7 +77,7 @@ public class MegaMining extends Module {
 
     private final Setting<Boolean> walkToOre = sgSafety.add(new BoolSetting.Builder()
         .name("walk-to-ore")
-        .description("Use Meteor's bundled Baritone pathfinder to navigate toward the selected ore.")
+        .description("Walk directly toward the selected ore while clearing a player-sized tunnel.")
         .defaultValue(true)
         .build());
 
@@ -174,17 +174,22 @@ public class MegaMining extends Module {
             }
         }
 
-        if (++scanTicks < scanInterval.get()) return;
-        scanTicks = 0;
-
-        BlockPos nearest = activeOre != null ? activeOre : findNearestTarget();
-        if (nearest == null) return;
-
-        if (activeOre == null) activeOre = nearest;
-        updateWalking();
+        // Only search for a new ore on the configured interval. Once an ore is
+        // selected, keep advancing the tunnel every tick instead of pausing
+        // between each obstruction.
+        if (activeOre == null) {
+            if (++scanTicks < scanInterval.get()) return;
+            scanTicks = 0;
+            activeOre = findNearestTarget();
+            if (activeOre == null) return;
+            updateWalking();
+        }
 
         BlockPos nextBlock = findNextBlockToward(activeOre);
-        if (nextBlock == null) return;
+        if (nextBlock == null) {
+            updateWalking();
+            return;
+        }
 
         activeTarget = nextBlock;
         if (autoTool.get()) selectBestTool(mc.level.getBlockState(nextBlock));
@@ -200,8 +205,6 @@ public class MegaMining extends Module {
             minedBlocks++;
             ChatUtils.sendMsg(Component.literal("Mined " + event.oldState.getBlock().getName().getString()
                 + " | Progress: " + minedBlocks + "/" + targetCount.get()));
-        } else {
-            ChatUtils.sendMsg(Component.literal("Cleared obstruction. Continuing towards ore..."));
         }
 
         activeTarget = null;
@@ -246,34 +249,39 @@ public class MegaMining extends Module {
     }
 
 
-    // Finds the first solid block between the player's eyes and the selected ore.
-    // Mining one obstruction at a time lets the next scan advance the tunnel naturally.
+    // Finds the first solid block in a one-block-wide, two-block-high
+    // tunnel between the player and the selected ore. Only returns blocks
+    // inside normal survival reach; farther blocks are approached first.
     private BlockPos findNextBlockToward(BlockPos target) {
-        var eye = mc.player.getEyePosition();
-        double tx = target.getX() + 0.5;
-        double ty = target.getY() + 0.5;
-        double tz = target.getZ() + 0.5;
-        double dx = tx - eye.x;
-        double dy = ty - eye.y;
-        double dz = tz - eye.z;
-        double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        int steps = Math.max(1, (int) Math.ceil(distance * 10));
+        BlockPos origin = mc.player.blockPosition();
+        int dx = target.getX() - origin.getX();
+        int dy = target.getY() - origin.getY();
+        int dz = target.getZ() - origin.getZ();
+        int steps = Math.max(1, Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz))) * 4);
         BlockPos previous = null;
 
         for (int i = 1; i <= steps; i++) {
             double t = (double) i / steps;
-            BlockPos pos = BlockPos.containing(
-                eye.x + dx * t,
-                eye.y + dy * t,
-                eye.z + dz * t
-            );
-            if (pos.equals(previous)) continue;
-            previous = pos;
+            int x = (int) Math.floor(origin.getX() + 0.5 + dx * t);
+            int y = (int) Math.floor(origin.getY() + dy * t);
+            int z = (int) Math.floor(origin.getZ() + 0.5 + dz * t);
+            BlockPos feet = new BlockPos(x, y, z);
+            if (feet.equals(previous)) continue;
+            previous = feet;
 
-            BlockState state = mc.level.getBlockState(pos);
-            if (state.isAir() || state.getCollisionShape(mc.level, pos).isEmpty()) continue;
-            if (!BlockUtils.canBreak(pos, state)) return null;
-            return pos.immutable();
+            // Clear both the feet space and head space so the player can pass.
+            BlockPos[] tunnelBlocks = {feet, feet.above()};
+            for (BlockPos pos : tunnelBlocks) {
+                BlockState state = mc.level.getBlockState(pos);
+                if (state.isAir() || state.getCollisionShape(mc.level, pos).isEmpty()) continue;
+
+                double distance = mc.player.distanceToSqr(
+                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5
+                );
+                if (distance > 4.5 * 4.5) return null;
+                if (!BlockUtils.canBreak(pos, state)) return null;
+                return pos.immutable();
+            }
         }
         return null;
     }
@@ -289,7 +297,7 @@ public class MegaMining extends Module {
         double dx = activeOre.getX() + 0.5 - mc.player.getX();
         double dz = activeOre.getZ() + 0.5 - mc.player.getZ();
         double horizontalDistance = Math.sqrt(dx * dx + dz * dz);
-        if (horizontalDistance <= 2.8) {
+        if (horizontalDistance <= 1.2) {
             stopWalking();
             return;
         }
