@@ -1,6 +1,8 @@
 package com.example.addon.modules;
 
 import com.example.addon.AddonTemplate;
+import baritone.api.BaritoneAPI;
+import baritone.api.pathing.goals.GoalGetToBlock;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.BlockUpdateEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
@@ -75,6 +77,12 @@ public class MegaMining extends Module {
         .sliderRange(2, 40)
         .build());
 
+    private final Setting<Boolean> walkToOre = sgSafety.add(new BoolSetting.Builder()
+        .name("walk-to-ore")
+        .description("Use Meteor's bundled Baritone pathfinder to navigate toward the selected ore.")
+        .defaultValue(true)
+        .build());
+
     private final Setting<Boolean> autoTool = sgSafety.add(new BoolSetting.Builder()
         .name("auto-tool")
         .description("Select the fastest suitable hotbar tool for the current target.")
@@ -106,6 +114,7 @@ public class MegaMining extends Module {
         .build());
 
     private BlockPos activeTarget;
+    private BlockPos activeOre;
     private int scanTicks;
     private int minedBlocks;
     private int previousSlot = -1;
@@ -119,6 +128,7 @@ public class MegaMining extends Module {
     @Override
     public void onActivate() {
         activeTarget = null;
+        activeOre = null;
         scanTicks = scanInterval.get();
         minedBlocks = 0;
         previousSlot = -1;
@@ -130,6 +140,10 @@ public class MegaMining extends Module {
     public void onDeactivate() {
         restoreSlot();
         activeTarget = null;
+        activeOre = null;
+        if (walkToOre.get() && mc.player != null) {
+            BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
+        }
     }
 
     @EventHandler
@@ -139,6 +153,11 @@ public class MegaMining extends Module {
         if (minedBlocks >= targetCount.get()) {
             finishGoal();
             return;
+        }
+
+        if (activeOre != null && mc.level.getBlockState(activeOre).isAir()) {
+            activeOre = null;
+            if (walkToOre.get()) BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
         }
 
         if (activeTarget != null) {
@@ -160,10 +179,18 @@ public class MegaMining extends Module {
         if (++scanTicks < scanInterval.get()) return;
         scanTicks = 0;
 
-        BlockPos nearest = findNearestTarget();
+        BlockPos nearest = activeOre != null ? activeOre : findNearestTarget();
         if (nearest == null) return;
 
-        BlockPos nextBlock = findNextBlockToward(nearest);
+        if (activeOre == null) {
+            activeOre = nearest;
+            if (walkToOre.get()) {
+                BaritoneAPI.getProvider().getPrimaryBaritone().getCustomGoalProcess()
+                    .setGoalAndPath(new GoalGetToBlock(activeOre));
+            }
+        }
+
+        BlockPos nextBlock = findNextBlockToward(activeOre);
         if (nextBlock == null) return;
 
         activeTarget = nextBlock;
@@ -185,6 +212,10 @@ public class MegaMining extends Module {
         }
 
         activeTarget = null;
+        if (targets.get().contains(event.oldState.getBlock())) {
+            activeOre = null;
+            if (walkToOre.get()) BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
+        }
         restoreSlot();
         if (minedBlocks >= targetCount.get()) finishGoal();
     }
