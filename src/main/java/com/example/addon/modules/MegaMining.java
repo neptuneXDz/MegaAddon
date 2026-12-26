@@ -22,6 +22,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
@@ -78,6 +81,12 @@ public class MegaMining extends Module {
     private final Setting<Boolean> walkToOre = sgSafety.add(new BoolSetting.Builder()
         .name("walk-to-ore")
         .description("Walk directly toward the selected ore while clearing a player-sized tunnel.")
+        .defaultValue(true)
+        .build());
+
+    private final Setting<Boolean> collectOreDrops = sgSafety.add(new BoolSetting.Builder()
+        .name("collect-ore-drops")
+        .description("Automatically walk over nearby dropped ore resources and pick them up.")
         .defaultValue(true)
         .build());
 
@@ -225,6 +234,53 @@ public class MegaMining extends Module {
         if (!renderTarget.get() || activeTarget == null || mc.level == null) return;
         if (mc.level.getBlockState(activeTarget).isAir()) return;
         event.renderer.box(activeTarget, targetColor.get(), targetLineColor.get(), ShapeMode.Both, 0);
+    }
+
+    // Prioritise collecting resource drops before resuming the current mining target.
+    private boolean collectNearbyOreDrops() {
+        if (mc.player == null || mc.level == null) return false;
+
+        ItemEntity nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+        double searchDistance = (double) range.get() * range.get();
+        for (ItemEntity itemEntity : mc.level.getEntitiesOfClass(
+            ItemEntity.class, mc.player.getBoundingBox().inflate(range.get()),
+            entity -> isOreDrop(entity.getItem().getItem())
+        )) {
+            double distance = mc.player.distanceToSqr(itemEntity);
+            if (distance > searchDistance || distance >= nearestDistance) continue;
+            nearest = itemEntity;
+            nearestDistance = distance;
+        }
+
+        if (nearest == null) return false;
+        if (nearestDistance <= 1.8 * 1.8) {
+            stopWalking();
+            return false;
+        }
+
+        // Walk directly to the item; vanilla item pickup handles the actual collection.
+        double dx = nearest.getX() - mc.player.getX();
+        double dz = nearest.getZ() - mc.player.getZ();
+        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        mc.player.setYRot(yaw);
+        mc.options.keyUp.setDown(true);
+        walkingForced = true;
+        return true;
+    }
+
+    private boolean isOreDrop(Item item) {
+        return item == Items.COAL
+            || item == Items.RAW_IRON
+            || item == Items.RAW_COPPER
+            || item == Items.RAW_GOLD
+            || item == Items.GOLD_NUGGET
+            || item == Items.REDSTONE
+            || item == Items.LAPIS_LAZULI
+            || item == Items.DIAMOND
+            || item == Items.EMERALD
+            || item == Items.QUARTZ
+            || item == Items.ANCIENT_DEBRIS;
     }
 
     private BlockPos findNearestTarget() {
