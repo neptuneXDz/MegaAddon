@@ -1,8 +1,8 @@
 package com.example.addon.modules;
 
 import com.example.addon.AddonTemplate;
-import meteordevelopment.meteorclient.events.entity.player.PlayerMoveEvent;
 import meteordevelopment.meteorclient.events.game.ReceiveMessageEvent;
+import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
@@ -11,6 +11,7 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -25,8 +26,7 @@ import java.util.regex.Pattern;
 
 /** Chat-controlled companion with a deliberately limited, safe command allow-list. */
 public class Companion extends Module {
-    private static final Pattern CHAT_LINE = Pattern.compile("^<([A-Za-z0-9_]{1,16})>\\s*(.*)$");
-    private static final Pattern COLON_CHAT_LINE = Pattern.compile("^([A-Za-z0-9_]{1,16}):\\s*(.*)$");
+    private static final String OWNER_NAME = "Neptune_XD";
 
     private final Setting<Double> moveSpeed = settings.getDefaultGroup().add(new DoubleSetting.Builder()
         .name("move-speed").description("Movement speed while following or wandering.")
@@ -75,52 +75,86 @@ public class Companion extends Module {
 
     @EventHandler
     private void onChat(ReceiveMessageEvent event) {
-        if (mc.player == null || mc.level == null) return;
+        if (mc.player == null || mc.level == null || mc.gui == null) return;
 
         String line = event.getMessage().getString().trim();
-        Matcher matcher = CHAT_LINE.matcher(line);
-        if (!matcher.matches()) matcher = COLON_CHAT_LINE.matcher(line);
-        if (!matcher.matches()) return;
+        Player sender = null;
+        String command = null;
 
-        String senderName = matcher.group(1);
-        String command = matcher.group(2).trim();
-        if (!command.startsWith("+")) return;
+        // Match against actual online player names, allowing common vanilla and
+        // rank-prefixed chat formats without trusting arbitrary name text.
+        for (Player candidate : mc.level.players()) {
+            // Include the local player: the owner issues Companion commands
+            // from their own chat, and their username must be recognised too.
+            String quotedName = Pattern.quote(candidate.getName().getString());
+            Pattern chatPattern = Pattern.compile(
+                "^\\s*(?:\\[[^\\]]+\\]\\s*)*(?:<" + quotedName + ">|" + quotedName + ":)\\s*(.*)$",
+                Pattern.CASE_INSENSITIVE
+            );
+            Matcher chatMatcher = chatPattern.matcher(line);
+            if (chatMatcher.matches()) {
+                sender = candidate;
+                command = chatMatcher.group(1).trim();
+                break;
+            }
+        }
 
-        Player sender = findPlayer(senderName);
-        if (sender == null || sender == mc.player || mc.player.distanceTo(sender) > commandRange.get()) return;
+        if (sender == null || command == null || !command.startsWith("+")) return;
+        if (mc.player.distanceTo(sender) > commandRange.get()) {
+            notify("Ignored command from " + sender.getName().getString() + " (outside command range).");
+            return;
+        }
 
         String[] parts = command.split("\\s+", 2);
         String action = parts[0].toLowerCase(Locale.ROOT);
         String argument = parts.length > 1 ? parts[1].trim() : "";
+        String senderName = sender.getName().getString();
 
-        // Only Neptune_XD may change the whitelist. The target must be online
-        // so the module stores a verified player UUID rather than a raw name.
+        // Only the owner may change the whitelist. Targets must be online so
+        // approvals are stored against verified UUIDs, not spoofable names.
         if (action.equals("+whitelist")) {
-            if (!sender.getName().getString().equalsIgnoreCase("Neptune_XD") || argument.isEmpty()) return;
+            if (!senderName.equalsIgnoreCase(OWNER_NAME)) {
+                notify("Only " + OWNER_NAME + " can whitelist players.");
+                return;
+            }
+            if (argument.isEmpty()) {
+                notify("Usage: +whitelist <player>");
+                return;
+            }
             Player target = findPlayer(argument);
-            if (target != null && target != mc.player) whitelist.add(target.getUUID());
+            if (target == null || target == mc.player) {
+                notify("Could not whitelist " + argument + ": player is not online.");
+                return;
+            }
+            if (whitelist.add(target.getUUID())) notify("Whitelisted " + target.getName().getString() + ".");
+            else notify(target.getName().getString() + " is already whitelisted.");
             return;
         }
 
-        // All other commands are restricted to the owner and approved UUIDs.
-        if (!sender.getName().getString().equalsIgnoreCase("Neptune_XD")
-            && !whitelist.contains(sender.getUUID())) return;
+        if (!senderName.equalsIgnoreCase(OWNER_NAME) && !whitelist.contains(sender.getUUID())) {
+            notify("Ignored command from non-whitelisted player " + senderName + ".");
+            return;
+        }
 
         switch (action) {
             case "+follow", "+come" -> {
                 Player target = argument.isEmpty() || argument.equalsIgnoreCase("me")
                     ? sender : findPlayer(argument);
-                if (target != null) {
-                    controller = target.getUUID();
-                    protectedPlayers.clear();
-                    mode = Mode.FOLLOW;
+                if (target == null) {
+                    notify("Follow target not found: " + argument + ".");
+                    return;
                 }
+                controller = target.getUUID();
+                protectedPlayers.clear();
+                mode = Mode.FOLLOW;
+                notify("Following " + target.getName().getString() + " (requested by " + senderName + ").");
             }
             case "+wander" -> {
                 controller = sender.getUUID();
                 protectedPlayers.clear();
                 mode = Mode.WANDER;
                 chooseWanderDirection();
+                notify(senderName + " commanded me to wander.");
             }
             case "+protect" -> {
                 protectedPlayers.clear();
@@ -136,28 +170,34 @@ public class Companion extends Module {
                 if (!protectedPlayers.isEmpty()) {
                     controller = sender.getUUID();
                     mode = Mode.PROTECT;
-                }
+                    notify("Protecting " + (argument.isEmpty() ? senderName : argument) + ".");
+                } else notify("No valid players found to protect.");
             }
             case "+guard" -> {
                 protectedPlayers.clear();
                 protectedPlayers.add(sender.getUUID());
                 controller = sender.getUUID();
                 mode = Mode.GUARD;
+                notify("Guarding " + senderName + ".");
             }
             case "+stay" -> {
                 controller = sender.getUUID();
                 protectedPlayers.clear();
                 mode = Mode.STAY;
+                notify("Staying in place.");
             }
             case "+stop" -> {
                 controller = null;
                 protectedPlayers.clear();
                 mode = Mode.IDLE;
+                notify("Commands stopped.");
             }
-            default -> {
-                // Unknown chat is ignored; no arbitrary commands are ever run.
-            }
+            default -> notify("Unknown command: " + action + ".");
         }
+    }
+
+    private void notify(String message) {
+        ChatUtils.sendMsg(Component.literal("§8[§bCompanion§8] §f" + message));
     }
 
     @EventHandler
@@ -165,13 +205,13 @@ public class Companion extends Module {
         if (mc.player == null || mc.level == null) return;
         if (attackCooldown > 0) attackCooldown--;
         if (mode == Mode.WANDER && --wanderTicks <= 0) chooseWanderDirection();
+        if (mode == Mode.FOLLOW || mode == Mode.PROTECT || mode == Mode.WANDER) updateMovement();
         if ((mode == Mode.PROTECT || mode == Mode.GUARD) && defendMobs.get()) defendProtectedPlayers();
     }
 
-    @EventHandler
-    private void onMove(PlayerMoveEvent event) {
-        if (mc.player == null || mc.level == null || event.movement == null) return;
-
+    // PlayerMoveEvent is observational in Meteor: changing its Vec3 does not
+    // alter Entity.move's argument. Drive the local player's velocity instead.
+    private void updateMovement() {
         Vec3 destination;
         double stopDistance = followDistance.get();
 
@@ -180,6 +220,7 @@ public class Companion extends Module {
             if (target == null) {
                 mode = Mode.IDLE;
                 controller = null;
+                notify("Follow target left or is no longer available.");
                 return;
             }
             destination = target.position();
@@ -188,6 +229,7 @@ public class Companion extends Module {
             if (target == null) {
                 mode = Mode.IDLE;
                 protectedPlayers.clear();
+                notify("No protected players are available.");
                 return;
             }
             destination = target.position();
@@ -195,22 +237,21 @@ public class Companion extends Module {
         } else if (mode == Mode.WANDER) {
             destination = mc.player.position().add(wanderX * 8.0, 0, wanderZ * 8.0);
             stopDistance = 0.5;
-        } else {
-            return;
-        }
+        } else return;
 
         double dx = destination.x - mc.player.getX();
         double dz = destination.z - mc.player.getZ();
         double distance = Math.sqrt(dx * dx + dz * dz);
         if (distance <= stopDistance || distance < 1.0E-4) {
-            event.movement = new Vec3(0, event.movement.y, 0);
+            Vec3 velocity = mc.player.getDeltaMovement();
+            mc.player.setDeltaMovement(0, velocity.y, 0);
             return;
         }
 
         double speed = moveSpeed.get();
         double scale = mode == Mode.WANDER ? speed
             : Math.min(speed, Math.max(0.08, (distance - stopDistance) * 0.12));
-        event.movement = new Vec3(dx / distance * scale, event.movement.y, dz / distance * scale);
+        mc.player.setDeltaMovement(dx / distance * scale, mc.player.getDeltaMovement().y, dz / distance * scale);
         mc.player.setYRot((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0f));
         if (mc.player.horizontalCollision && mc.player.onGround()) mc.player.jumpFromGround();
     }

@@ -8,6 +8,7 @@ import meteordevelopment.meteorclient.events.world.BlockUpdateEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.settings.BoolSetting;
+import meteordevelopment.meteorclient.settings.BlockListSetting;
 import meteordevelopment.meteorclient.settings.ColorSetting;
 import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
@@ -15,12 +16,17 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
+import meteordevelopment.meteorclient.utils.player.FindItemResult;
+import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
@@ -31,6 +37,7 @@ public class AreaTools extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     private final SettingGroup sgAutoDig = settings.createGroup("Auto Dig");
     private final SettingGroup sgGrief = settings.createGroup("Grief Detection");
+    private final SettingGroup sgBuilding = settings.createGroup("Building");
     private final SettingGroup sgRender = settings.createGroup("Render");
 
     private final Setting<Mode> mode = sgGeneral.add(new EnumSetting.Builder<Mode>()
@@ -49,6 +56,27 @@ public class AreaTools extends Module {
         .name("chat-notifications")
         .description("Send selection, mining and detected-change messages to chat.")
         .defaultValue(true)
+        .build());
+
+    private final Setting<Integer> buildingHeight = sgBuilding.add(new IntSetting.Builder()
+        .name("height")
+        .description("Height of the hollow box, including its floor and roof.")
+        .defaultValue(5)
+        .min(2)
+        .sliderRange(2, 32)
+        .visible(() -> mode.get() == Mode.Building)
+        .build());
+
+    private final Setting<List<Block>> buildingWhitelist = sgBuilding.add(new BlockListSetting.Builder()
+        .name("block-whitelist")
+        .description("Only use these blocks when the list is non-empty.")
+        .visible(() -> mode.get() == Mode.Building)
+        .build());
+
+    private final Setting<List<Block>> buildingBlacklist = sgBuilding.add(new BlockListSetting.Builder()
+        .name("block-blacklist")
+        .description("Never use these blocks for construction.")
+        .visible(() -> mode.get() == Mode.Building)
         .build());
 
     private final Setting<Integer> maxAreaBlocks = sgAutoDig.add(new IntSetting.Builder()
@@ -113,6 +141,8 @@ public class AreaTools extends Module {
     private BlockPos firstCorner;
     private BlockPos secondCorner;
     private final List<BlockPos> pendingBlocks = new ArrayList<>();
+    private final List<BlockPos> buildingBlocks = new ArrayList<>();
+    private boolean waitingForBuildingBlocks;
     private BlockPos activeTarget;
     private boolean autoDigPrepared;
     private boolean areaTooLarge;
@@ -127,6 +157,8 @@ public class AreaTools extends Module {
         firstCorner = null;
         secondCorner = null;
         pendingBlocks.clear();
+        buildingBlocks.clear();
+        waitingForBuildingBlocks = false;
         activeTarget = null;
         autoDigPrepared = false;
         areaTooLarge = false;
@@ -139,6 +171,7 @@ public class AreaTools extends Module {
         stopMovement();
         if (mc.gameMode != null && activeTarget != null) mc.gameMode.stopDestroyBlock();
         pendingBlocks.clear();
+        buildingBlocks.clear();
         activeTarget = null;
     }
 
@@ -177,6 +210,7 @@ public class AreaTools extends Module {
         areaTooLarge = false;
         message("Area selected: " + dimensions() + " blocks. Mode: " + mode.get() + ".");
         if (mode.get() == Mode.AutoDig) prepareAutoDig();
+        else if (mode.get() == Mode.Building) prepareBuilding();
         else message("Grief Detection is monitoring block placements and breaks in this area.");
     }
 
@@ -194,11 +228,15 @@ public class AreaTools extends Module {
             return;
         }
 
-        message("Detected " + action + " at " + format(event.pos) + " (player unknown).");
+        message("Detected " + action + " | Coordinates: X=" + event.pos.getX() + ", Y=" + event.pos.getY() + ", Z=" + event.pos.getZ() + " (player unknown).");
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
+        if (mode.get() == Mode.Building) {
+            onBuildingTick();
+            return;
+        }
         if (mode.get() != Mode.AutoDig || !hasSelection() || mc.player == null || mc.level == null) return;
         if (!autoDigPrepared) prepareAutoDig();
         if (areaTooLarge) return;
@@ -273,6 +311,78 @@ public class AreaTools extends Module {
 
         event.renderer.box(minX, minY, minZ, maxX, maxY, maxZ,
             sideColor.get(), lineColor.get(), ShapeMode.Both, 0);
+    }
+
+    private void prepareBuilding() {
+        buildingBlocks.clear();
+        waitingForBuildingBlocks = false;
+        if (!hasSelection() || mc.level == null) return;
+
+        int minX = Math.min(firstCorner.getX(), secondCorner.getX());
+        int maxX = Math.max(firstCorner.getX(), secondCorner.getX());
+        int minZ = Math.min(firstCorner.getZ(), secondCorner.getZ());
+        int maxZ = Math.max(firstCorner.getZ(), secondCorner.getZ());
+        int baseY = Math.min(firstCorner.getY(), secondCorner.getY());
+        int topY = baseY + buildingHeight.get() - 1;
+
+        // Build the floor, four walls and roof of a hollow rectangular shell.
+        for (int y = baseY; y <= topY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    boolean floorOrRoof = y == baseY || y == topY;
+                    boolean wall = x == minX || x == maxX || z == minZ || z == maxZ;
+                    if (floorOrRoof || wall) buildingBlocks.add(new BlockPos(x, y, z));
+                }
+            }
+        }
+        message("Building queued " + buildingBlocks.size() + " shell positions (" + (maxX - minX + 1) + " x " + (maxZ - minZ + 1) + ", height " + buildingHeight.get() + "). Put eligible blocks in your hotbar.");
+    }
+
+    private void onBuildingTick() {
+        if (!hasSelection() || mc.player == null || mc.level == null || buildingBlocks.isEmpty()) return;
+
+        // Remove positions already occupied by solid blocks or otherwise not replaceable.
+        buildingBlocks.removeIf(pos -> !mc.level.getBlockState(pos).canBeReplaced());
+        if (buildingBlocks.isEmpty()) {
+            message("Building complete: hollow box constructed.");
+            toggle();
+            return;
+        }
+
+        FindItemResult blockSlot = InvUtils.findInHotbar(stack -> isAllowedBuildingBlock(stack));
+        if (!blockSlot.found()) {
+            if (!waitingForBuildingBlocks) message("No eligible building blocks found in your hotbar. Add blocks matching the whitelist and not in the blacklist.");
+            waitingForBuildingBlocks = true;
+            return;
+        }
+        waitingForBuildingBlocks = false;
+
+        // Try several queued positions so unsupported positions do not prevent supported ones from being placed.
+        int attempts = Math.min(buildingBlocks.size(), 24);
+        for (int i = 0; i < attempts; i++) {
+            BlockPos pos = buildingBlocks.get(i);
+            if (!BlockUtils.canPlaceBlock(pos, true, blockFor(blockSlot))) continue;
+            if (BlockUtils.place(pos, blockSlot, false, 0)) {
+                buildingBlocks.remove(i);
+                return;
+            }
+        }
+    }
+
+    private boolean isAllowedBuildingBlock(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem)) return false;
+        Block block = blockItem.getBlock();
+        List<Block> whitelist = buildingWhitelist.get();
+        return (whitelist.isEmpty() || whitelist.contains(block)) && !buildingBlacklist.get().contains(block);
+    }
+
+    private Block blockFor(FindItemResult result) {
+        if (result.isOffhand()) {
+            ItemStack stack = mc.player.getOffhandItem();
+            return ((BlockItem) stack.getItem()).getBlock();
+        }
+        ItemStack stack = mc.player.getInventory().getItem(result.slot());
+        return ((BlockItem) stack.getItem()).getBlock();
     }
 
     private void prepareAutoDig() {
@@ -386,6 +496,7 @@ public class AreaTools extends Module {
 
     private enum Mode {
         AutoDig,
-        GriefDetection
+        GriefDetection,
+        Building
     }
 }
