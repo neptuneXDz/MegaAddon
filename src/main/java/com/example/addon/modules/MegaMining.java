@@ -26,6 +26,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
@@ -309,38 +310,54 @@ public class MegaMining extends Module {
     }
 
 
-    // Finds the first solid block in a one-block-wide, two-block-high
-    // tunnel between the player and the selected ore. Only returns blocks
-    // inside normal survival reach; farther blocks are approached first.
+    // Finds the first solid block intersecting the player's actual collision
+    // footprint while following the route to the ore. Sampling the full player
+    // bounding box (rather than a single centre line) clears the extra corner
+    // blocks needed to walk diagonally without clipping into walls.
     private BlockPos findNextBlockToward(BlockPos target) {
-        BlockPos origin = mc.player.blockPosition();
-        int dx = target.getX() - origin.getX();
-        int dy = target.getY() - origin.getY();
-        int dz = target.getZ() - origin.getZ();
-        int steps = Math.max(1, Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz))) * 4);
-        BlockPos previous = null;
+        AABB playerBox = mc.player.getBoundingBox();
+        double dx = target.getX() + 0.5 - mc.player.getX();
+        double dy = target.getY() - mc.player.getY();
+        double dz = target.getZ() + 0.5 - mc.player.getZ();
+        double longestAxis = Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz)));
+        int steps = Math.max(1, (int) Math.ceil(longestAxis * 10.0));
 
         for (int i = 1; i <= steps; i++) {
             double t = (double) i / steps;
-            int x = (int) Math.floor(origin.getX() + 0.5 + dx * t);
-            int y = (int) Math.floor(origin.getY() + dy * t);
-            int z = (int) Math.floor(origin.getZ() + 0.5 + dz * t);
-            BlockPos feet = new BlockPos(x, y, z);
-            if (feet.equals(previous)) continue;
-            previous = feet;
+            AABB sweptBox = playerBox.move(dx * t, dy * t, dz * t);
 
-            // Clear both the feet space and head space so the player can pass.
-            BlockPos[] tunnelBlocks = {feet, feet.above()};
-            for (BlockPos pos : tunnelBlocks) {
-                BlockState state = mc.level.getBlockState(pos);
-                if (state.isAir() || state.getCollisionShape(mc.level, pos).isEmpty()) continue;
+            int minX = net.minecraft.core.BlockPos.containing(sweptBox.minX + 1.0E-5, 0, 0).getX();
+            int minY = net.minecraft.core.BlockPos.containing(0, sweptBox.minY + 1.0E-5, 0).getY();
+            int minZ = net.minecraft.core.BlockPos.containing(0, 0, sweptBox.minZ + 1.0E-5).getZ();
+            int maxX = (int) Math.floor(sweptBox.maxX - 1.0E-5);
+            int maxY = (int) Math.floor(sweptBox.maxY - 1.0E-5);
+            int maxZ = (int) Math.floor(sweptBox.maxZ - 1.0E-5);
 
-                double distance = mc.player.distanceToSqr(
-                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5
-                );
-                if (distance > 4.5 * 4.5) return null;
-                if (!BlockUtils.canBreak(pos, state)) return null;
-                return pos.immutable();
+            BlockPos nearestObstruction = null;
+            double nearestDistance = Double.MAX_VALUE;
+            for (int x = minX; x <= maxX; x++) {
+                for (int y = minY; y <= maxY; y++) {
+                    for (int z = minZ; z <= maxZ; z++) {
+                        BlockPos pos = new BlockPos(x, y, z);
+                        BlockState state = mc.level.getBlockState(pos);
+                        if (state.isAir() || state.getCollisionShape(mc.level, pos).isEmpty()) continue;
+
+                        double distance = mc.player.distanceToSqr(
+                            pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5
+                        );
+                        if (distance < nearestDistance) {
+                            nearestObstruction = pos;
+                            nearestDistance = distance;
+                        }
+                    }
+                }
+            }
+
+            if (nearestObstruction != null) {
+                if (nearestDistance > 4.5 * 4.5) return null;
+                BlockState state = mc.level.getBlockState(nearestObstruction);
+                if (!BlockUtils.canBreak(nearestObstruction, state)) return null;
+                return nearestObstruction.immutable();
             }
         }
         return null;
