@@ -84,7 +84,8 @@ public class Companion extends Module {
         // Match against actual online player names, allowing common vanilla and
         // rank-prefixed chat formats without trusting arbitrary name text.
         for (Player candidate : mc.level.players()) {
-            if (candidate == mc.player) continue;
+            // Include the local player: the owner issues Companion commands
+            // from their own chat, and their username must be recognised too.
             String quotedName = Pattern.quote(candidate.getName().getString());
             Pattern chatPattern = Pattern.compile(
                 "^\\s*(?:\\[[^\\]]+\\]\\s*)*(?:<" + quotedName + ">|" + quotedName + ":)\\s*(.*)$",
