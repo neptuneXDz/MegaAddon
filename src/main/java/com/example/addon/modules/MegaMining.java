@@ -187,7 +187,10 @@ public class MegaMining extends Module {
 
         BlockPos nextBlock = findNextBlockToward(activeOre);
         if (nextBlock == null) {
-            updateWalking();
+            // Do not keep forcing forward movement when there is no reachable
+            // block to clear. This prevents Walk to Ore from pinning the player
+            // against an obstruction and restricting manual movement.
+            stopWalking();
             return;
         }
 
