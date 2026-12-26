@@ -1,0 +1,243 @@
+package com.example.addon.modules;
+
+import com.example.addon.AddonTemplate;
+import meteordevelopment.meteorclient.events.render.Render3DEvent;
+import meteordevelopment.meteorclient.events.world.BlockUpdateEvent;
+import meteordevelopment.meteorclient.events.world.TickEvent;
+import meteordevelopment.meteorclient.renderer.ShapeMode;
+import meteordevelopment.meteorclient.settings.BlockListSetting;
+import meteordevelopment.meteorclient.settings.BoolSetting;
+import meteordevelopment.meteorclient.settings.ColorSetting;
+import meteordevelopment.meteorclient.settings.IntSetting;
+import meteordevelopment.meteorclient.settings.Setting;
+import meteordevelopment.meteorclient.settings.SettingGroup;
+import meteordevelopment.meteorclient.systems.modules.Module;
+import meteordevelopment.meteorclient.utils.player.FindItemResult;
+import meteordevelopment.meteorclient.utils.player.InvUtils;
+import meteordevelopment.meteorclient.utils.render.color.SettingColor;
+import meteordevelopment.meteorclient.utils.world.BlockUtils;
+import meteordevelopment.orbit.EventHandler;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.List;
+
+/**
+ * Resource-focused mining automation. This first release implements the Ore Hunt
+ * workflow; additional mining patterns can build on the same target/progress system.
+ */
+public class MegaMining extends Module {
+    private final SettingGroup sgGeneral = settings.getDefaultGroup();
+    private final SettingGroup sgSafety = settings.createGroup("Safety");
+    private final SettingGroup sgRender = settings.createGroup("Render");
+
+    private final Setting<List<Block>> targets = sgGeneral.add(new BlockListSetting.Builder()
+        .name("target-blocks")
+        .description("Blocks MegaMining is allowed to mine. Remove blocks you do not want.")
+        .defaultValue(
+            Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE,
+            Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE,
+            Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE,
+            Blocks.GOLD_ORE, Blocks.DEEPSLATE_GOLD_ORE, Blocks.NETHER_GOLD_ORE,
+            Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE,
+            Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE,
+            Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE,
+            Blocks.EMERALD_ORE, Blocks.DEEPSLATE_EMERALD_ORE,
+            Blocks.NETHER_QUARTZ_ORE, Blocks.ANCIENT_DEBRIS
+        )
+        .build());
+
+    private final Setting<Integer> targetCount = sgGeneral.add(new IntSetting.Builder()
+        .name("target-block-count")
+        .description("Stop after this many selected target blocks have been mined. Set target-blocks to one resource for an exact resource mission.")
+        .defaultValue(64)
+        .min(1)
+        .sliderRange(1, 256)
+        .build());
+
+    private final Setting<Integer> range = sgGeneral.add(new IntSetting.Builder()
+        .name("search-range")
+        .description("Maximum distance to search around you for target blocks.")
+        .defaultValue(6)
+        .min(2)
+        .sliderRange(2, 12)
+        .build());
+
+    private final Setting<Integer> scanInterval = sgGeneral.add(new IntSetting.Builder()
+        .name("scan-interval")
+        .description("Ticks between ore scans. Higher values reduce client workload.")
+        .defaultValue(10)
+        .min(2)
+        .sliderRange(2, 40)
+        .build());
+
+    private final Setting<Boolean> autoTool = sgSafety.add(new BoolSetting.Builder()
+        .name("auto-tool")
+        .description("Select the fastest suitable hotbar tool for the current target.")
+        .defaultValue(true)
+        .build());
+
+    private final Setting<Boolean> stopAtGoal = sgSafety.add(new BoolSetting.Builder()
+        .name("stop-at-goal")
+        .description("Automatically disable MegaMining when the target block count is reached.")
+        .defaultValue(true)
+        .build());
+
+    private final Setting<Boolean> renderTarget = sgRender.add(new BoolSetting.Builder()
+        .name("render-target")
+        .description("Highlight the ore currently being mined.")
+        .defaultValue(true)
+        .build());
+
+    private final Setting<SettingColor> targetColor = sgRender.add(new ColorSetting.Builder()
+        .name("target-color")
+        .description("Colour used to highlight the current mining target.")
+        .defaultValue(new SettingColor(255, 190, 55, 70))
+        .build());
+
+    private final Setting<SettingColor> targetLineColor = sgRender.add(new ColorSetting.Builder()
+        .name("target-line-color")
+        .description("Outline colour for the current mining target.")
+        .defaultValue(new SettingColor(255, 190, 55, 230))
+        .build());
+
+    private BlockPos activeTarget;
+    private int scanTicks;
+    private int minedBlocks;
+    private int previousSlot = -1;
+    private boolean goalMessageSent;
+
+    public MegaMining() {
+        super(AddonTemplate.CATEGORY, "mega-mining",
+            "Mines configured resource blocks nearby, manages tool selection and tracks mission progress.");
+    }
+
+    @Override
+    public void onActivate() {
+        activeTarget = null;
+        scanTicks = scanInterval.get();
+        minedBlocks = 0;
+        previousSlot = -1;
+        goalMessageSent = false;
+        message("Ore Hunt started. Searching for " + targetCount.get() + " selected target blocks.");
+    }
+
+    @Override
+    public void onDeactivate() {
+        restoreSlot();
+        activeTarget = null;
+    }
+
+    @EventHandler
+    private void onTick(TickEvent.Pre event) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+
+        if (minedBlocks >= targetCount.get()) {
+            finishGoal();
+            return;
+        }
+
+        if (activeTarget != null) {
+            BlockState state = mc.level.getBlockState(activeTarget);
+            if (state.isAir() || !targets.get().contains(state.getBlock()) || !BlockUtils.canBreak(activeTarget, state)) {
+                activeTarget = null;
+                restoreSlot();
+            } else {
+                if (!isWithinRange(activeTarget)) {
+                    activeTarget = null;
+                    restoreSlot();
+                } else {
+                    BlockUtils.breakBlock(activeTarget, true);
+                    return;
+                }
+            }
+        }
+
+        if (++scanTicks < scanInterval.get()) return;
+        scanTicks = 0;
+
+        BlockPos nearest = findNearestTarget();
+        if (nearest == null) return;
+
+        activeTarget = nearest;
+        if (autoTool.get()) selectBestTool(mc.level.getBlockState(nearest));
+        BlockUtils.breakBlock(nearest, true);
+    }
+
+    @EventHandler
+    private void onBlockUpdate(BlockUpdateEvent event) {
+        if (activeTarget == null || !activeTarget.equals(event.pos)) return;
+        if (event.oldState.isAir() || !event.newState.isAir()) return;
+        if (!targets.get().contains(event.oldState.getBlock())) return;
+
+        minedBlocks++;
+        message("Mined " + event.oldState.getBlock().getName().getString()
+            + " | Progress: " + minedBlocks + "/" + targetCount.get());
+
+        activeTarget = null;
+        restoreSlot();
+        if (minedBlocks >= targetCount.get()) finishGoal();
+    }
+
+    @EventHandler
+    private void onRender(Render3DEvent event) {
+        if (!renderTarget.get() || activeTarget == null || mc.level == null) return;
+        if (mc.level.getBlockState(activeTarget).isAir()) return;
+        event.renderer.box(activeTarget, targetColor.get(), targetLineColor.get(), ShapeMode.Both, 0);
+    }
+
+    private BlockPos findNearestTarget() {
+        BlockPos origin = mc.player.blockPosition();
+        int r = range.get();
+        double maxDistance = (double) r * r;
+        double nearestDistance = Double.MAX_VALUE;
+        BlockPos nearest = null;
+
+        for (int x = -r; x <= r; x++) {
+            for (int y = -r; y <= r; y++) {
+                for (int z = -r; z <= r; z++) {
+                    double distance = (double) x * x + (double) y * y + (double) z * z;
+                    if (distance > maxDistance || distance >= nearestDistance) continue;
+
+                    BlockPos pos = origin.offset(x, y, z);
+                    BlockState state = mc.level.getBlockState(pos);
+                    if (!targets.get().contains(state.getBlock()) || !BlockUtils.canBreak(pos, state)) continue;
+
+                    nearest = pos.immutable();
+                    nearestDistance = distance;
+                }
+            }
+        }
+        return nearest;
+    }
+
+    private boolean isWithinRange(BlockPos pos) {
+        double max = (double) range.get() * range.get();
+        return mc.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= max;
+    }
+
+    private void selectBestTool(BlockState state) {
+        FindItemResult tool = InvUtils.findFastestTool(state);
+        if (!tool.found()) return;
+        int selected = mc.player.getInventory().getSelectedSlot();
+        if (tool.slot() == selected) return;
+        if (previousSlot == -1) previousSlot = selected;
+        InvUtils.swap(tool.slot(), false);
+    }
+
+    private void restoreSlot() {
+        if (previousSlot == -1 || mc.player == null) return;
+        InvUtils.swap(previousSlot, false);
+        previousSlot = -1;
+    }
+
+    private void finishGoal() {
+        if (goalMessageSent) return;
+        goalMessageSent = true;
+        message("Mining goal reached: " + minedBlocks + "/" + targetCount.get() + " target blocks mined.");
+        if (stopAtGoal.get()) toggle();
+    }
+}
