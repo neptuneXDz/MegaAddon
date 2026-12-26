@@ -182,7 +182,6 @@ public class MegaMining extends Module {
             scanTicks = 0;
             activeOre = findNearestTarget();
             if (activeOre == null) return;
-            updateWalking();
         }
 
         BlockPos nextBlock = findNextBlockToward(activeOre);
