@@ -128,6 +128,7 @@ public class MegaMining extends Module {
     private int previousSlot = -1;
     private boolean goalMessageSent;
     private boolean walkingForced;
+    private boolean jumpForced;
 
     public MegaMining() {
         super(AddonTemplate.CATEGORY, "mega-mining",
@@ -372,10 +373,24 @@ public class MegaMining extends Module {
         }
 
         double dx = activeOre.getX() + 0.5 - mc.player.getX();
+        double dy = activeOre.getY() - mc.player.getY();
         double dz = activeOre.getZ() + 0.5 - mc.player.getZ();
         double horizontalDistance = Math.sqrt(dx * dx + dz * dz);
+
+        // Hold jump while the selected ore is meaningfully above the player.
+        // This lets vanilla jumping climb the cleared staircase/tunnel as
+        // MegaMining removes the next blocks in the swept player-sized route.
+        boolean shouldJump = dy > 0.8;
+        if (shouldJump) {
+            mc.options.keyJump.setDown(true);
+            jumpForced = true;
+        } else if (jumpForced) {
+            mc.options.keyJump.setDown(false);
+            jumpForced = false;
+        }
+
         if (horizontalDistance <= 1.2) {
-            stopWalking();
+            stopForwardMovement();
             return;
         }
 
@@ -385,13 +400,21 @@ public class MegaMining extends Module {
         walkingForced = true;
     }
 
-    private void stopWalking() {
-        // Only release the key if MegaMining was the code that pressed it.
-        // In particular, don't continually clear the player's own forward input
-        // when there is no reachable block for the module to mine.
+    private void stopForwardMovement() {
         if (mc.options != null && walkingForced) {
             mc.options.keyUp.setDown(false);
             walkingForced = false;
+        }
+    }
+
+    private void stopWalking() {
+        // Only release movement keys that MegaMining itself forced.
+        if (mc.options != null) {
+            stopForwardMovement();
+            if (jumpForced) {
+                mc.options.keyJump.setDown(false);
+                jumpForced = false;
+            }
         }
     }
 
