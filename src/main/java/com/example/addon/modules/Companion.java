@@ -81,21 +81,31 @@ public class Companion extends Module {
         Player sender = null;
         String command = null;
 
-        // Match against actual online player names, allowing common vanilla and
-        // rank-prefixed chat formats without trusting arbitrary name text.
-        for (Player candidate : mc.level.players()) {
-            // Include the local player: the owner issues Companion commands
-            // from their own chat, and their username must be recognised too.
-            String quotedName = Pattern.quote(candidate.getName().getString());
-            Pattern chatPattern = Pattern.compile(
-                "^\\s*(?:\\[[^\\]]+\\]\\s*)*(?:<" + quotedName + ">|" + quotedName + ":)\\s*(.*)$",
-                Pattern.CASE_INSENSITIVE
-            );
-            Matcher chatMatcher = chatPattern.matcher(line);
-            if (chatMatcher.matches()) {
-                sender = candidate;
-                command = chatMatcher.group(1).trim();
-                break;
+        // Extract the speaker token first, then resolve that exact username.
+        // Matching a separate regex for every online player can misidentify a
+        // sender when names also appear in rank/prefix text or message content.
+        Matcher angleChat = Pattern.compile(
+            "^\\s*(?:\\[[^\\]]+\\]\\s*)*<([^>]+)>\\s*(.*)$"
+        ).matcher(line);
+        Matcher colonChat = Pattern.compile(
+            "^\\s*(?:\\[[^\\]]+\\]\\s*)*([^:]+):\\s*(.*)$"
+        ).matcher(line);
+
+        String speakerName = null;
+        if (angleChat.matches()) {
+            speakerName = angleChat.group(1).trim();
+            command = angleChat.group(2).trim();
+        } else if (colonChat.matches()) {
+            speakerName = colonChat.group(1).trim();
+            command = colonChat.group(2).trim();
+        }
+
+        if (speakerName != null) {
+            for (Player candidate : mc.level.players()) {
+                if (candidate.getName().getString().equalsIgnoreCase(speakerName)) {
+                    sender = candidate;
+                    break;
+                }
             }
         }
 
