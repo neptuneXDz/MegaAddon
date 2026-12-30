@@ -49,10 +49,10 @@ public class FightRecorder extends Module {
         .description("Maximum length of a single fight recording.")
         .defaultValue(300).min(30).max(1800).sliderMax(600).build());
 
-    private final Setting<Boolean> replayAfterFight = sgReplay.add(new BoolSetting.Builder()
-        .name("replay-after-fight")
-        .description("Automatically play the last fight after its recording is saved.")
-        .defaultValue(true).build());
+    private final Setting<Boolean> playLastReplay = sgReplay.add(new BoolSetting.Builder()
+        .name("play-last-replay")
+        .description("Set to true to start playing the most recently recorded fight. It resets automatically.")
+        .defaultValue(false).build());
 
     private final Setting<Double> replaySpeed = sgReplay.add(new DoubleSetting.Builder()
         .name("replay-speed")
@@ -95,7 +95,7 @@ public class FightRecorder extends Module {
 
     public FightRecorder() {
         super(AddonTemplate.COMBAT_TRAIN, "fight-recorder",
-            "Records player fights and replays the last fight with lightweight positional ghost outlines.");
+            "Records player fights and lets you manually play the last fight back with positional ghost outlines.");
     }
 
     @Override
@@ -130,6 +130,18 @@ public class FightRecorder extends Module {
     @EventHandler
     private void onTick(TickEvent.Post event) {
         if (mc.player == null || mc.level == null) return;
+
+        if (playLastReplay.get()) {
+            playLastReplay.set(false);
+            if (replayFrames.size() > 1) {
+                replayTick = 0;
+                replayPaused.set(false);
+                replaying = true;
+                info("Playing your last recorded fight.");
+            } else {
+                info("No completed fight recording is available yet.");
+            }
+        }
 
         if (replaying) {
             if (!replayPaused.get()) {
@@ -241,12 +253,8 @@ public class FightRecorder extends Module {
                 ChatUtils.sendMsg(Component.literal("[Fight Recorder] Saved " + (frames.size() - 1)
                     + " frames vs " + (opponent == null ? "unknown" : opponent.getName().getString())
                     + " (" + reason + "): " + file));
-                if (replayAfterFight.get() && replayFrames.size() > 1) {
-                    replayTick = 0;
-                    replayPaused.set(false);
-                    replaying = true;
-                    info("Playing positional replay. Use replay-paused to pause and replay-speed to adjust speed.");
-                }
+                replaying = false;
+                info("Fight saved. Set play-last-replay to true in the Replay settings whenever you want to watch it.");
             } catch (IOException e) {
                 warning("Could not save fight recording: " + e.getMessage());
             }
