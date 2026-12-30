@@ -162,7 +162,7 @@ public class FightRecorder extends Module {
             return;
         }
 
-        if (tookDamage) quietTicks++;
+        if (tookDamage) quietTicks = 0;
         else quietTicks++;
 
         recordFrame();
@@ -190,8 +190,8 @@ public class FightRecorder extends Module {
 
     private void recordFrame() {
         Frame frame = new Frame(fightTicks,
-            mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getYRot(), mc.player.getXRot(),
-            opponent.getX(), opponent.getY(), opponent.getZ(), opponent.getYRot(), opponent.getXRot());
+            mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getYRot(), mc.player.getXRot(), mc.player.getHealth(),
+            opponent.getX(), opponent.getY(), opponent.getZ(), opponent.getYRot(), opponent.getXRot(), opponent.getHealth());
         replayFrames.add(frame);
         frames.add(frame.toCsv());
     }
@@ -263,13 +263,13 @@ public class FightRecorder extends Module {
         recording = false;
     }
 
-    private record Frame(int tick, double playerX, double playerY, double playerZ, float playerYaw, float playerPitch,
-                         double opponentX, double opponentY, double opponentZ, float opponentYaw, float opponentPitch) {
+    private record Frame(int tick, double playerX, double playerY, double playerZ, float playerYaw, float playerPitch, float playerHealth,
+                         double opponentX, double opponentY, double opponentZ, float opponentYaw, float opponentPitch, float opponentHealth) {
         private String toCsv() {
             return tick + "," + number(playerX) + "," + number(playerY) + "," + number(playerZ) + ","
-                + number(playerYaw) + "," + number(playerPitch) + ",0,"
+                + number(playerYaw) + "," + number(playerPitch) + "," + number(playerHealth) + ","
                 + number(opponentX) + "," + number(opponentY) + "," + number(opponentZ) + ","
-                + number(opponentYaw) + "," + number(opponentPitch) + ",0";
+                + number(opponentYaw) + "," + number(opponentPitch) + "," + number(opponentHealth);
         }
 
         private static String number(double value) {
