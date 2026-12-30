@@ -87,6 +87,7 @@ public class FightRecorder extends Module {
     private float previousHealth;
     private int quietTicks;
     private int fightTicks;
+    private int incomingHitCount;
     private boolean recording;
     private boolean replaying;
     private double replayTick;
@@ -107,7 +108,7 @@ public class FightRecorder extends Module {
         replayFrames.clear();
         refreshFightOptions();
         if (mc.player != null) previousHealth = mc.player.getHealth();
-        info("Ready. A recording starts when you attack a player or take damage while a player is nearby.");
+        info("Ready. Recording starts when you attack a player, or after you take more than 6 hits while a player is nearby.");
     }
 
     @Override
@@ -164,7 +165,16 @@ public class FightRecorder extends Module {
                 player -> player != mc.player && player.isAlive())
                 .stream().min((a, b) -> Double.compare(mc.player.distanceToSqr(a), mc.player.distanceToSqr(b)))
                 .orElse(null);
-            if (nearby != null) startRecording(nearby);
+
+            if (nearby == null) {
+                incomingHitCount = 0;
+            } else {
+                incomingHitCount++;
+                if (incomingHitCount > 6) {
+                    startRecording(nearby);
+                    incomingHitCount = 0;
+                }
+            }
         }
 
         if (!recording) return;
@@ -189,6 +199,7 @@ public class FightRecorder extends Module {
     private void startRecording(Player target) {
         opponent = target;
         recording = true;
+        incomingHitCount = 0;
         replaying = false;
         replayFrames.clear();
         quietTicks = 0;
@@ -356,6 +367,7 @@ public class FightRecorder extends Module {
         opponent = null;
         quietTicks = 0;
         fightTicks = 0;
+        incomingHitCount = 0;
         recording = false;
     }
 
