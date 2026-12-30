@@ -34,6 +34,7 @@ import com.example.addon.modules.Companion;
 import com.example.addon.modules.PortalCalculator;
 import com.example.addon.modules.PortalHistory;
 import com.example.addon.modules.CombatCoach;
+import com.example.addon.modules.FightRecorder;
 import orbiter.modules.misc.AntiStaff;
 import orbiter.modules.misc.EnchCracker;
 import orbiter.modules.misc.ItemStealer;
@@ -58,6 +59,7 @@ import org.slf4j.Logger;
 public class AddonTemplate extends MeteorAddon {
     public static final Logger LOG = LogUtils.getLogger();
     public static final Category CATEGORY = new Category("MegaAddon");
+    public static final Category COMBAT_TRAIN = new Category("Combat Train");
     public static final HudGroup HUD_GROUP = new HudGroup("MegaAddon");
 
     @Override
@@ -108,6 +110,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new PortalCalculator());
         Modules.get().add(new PortalHistory());
         Modules.get().add(new CombatCoach());
+        Modules.get().add(new FightRecorder());
 
         // Commands
         Commands.add(new CommandExample());
@@ -122,6 +125,7 @@ public class AddonTemplate extends MeteorAddon {
     @Override
     public void onRegisterCategories() {
         Modules.registerCategory(CATEGORY);
+        Modules.registerCategory(COMBAT_TRAIN);
     }
 
     @Override
