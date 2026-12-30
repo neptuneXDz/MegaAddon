@@ -90,6 +90,10 @@ public class FightRecorder extends Module {
     private boolean recording;
     private boolean replaying;
     private double replayTick;
+    private double replayAnchorX;
+    private double replayAnchorY;
+    private double replayAnchorZ;
+    private double replayYawRadians;
 
     public FightRecorder() {
         super(AddonTemplate.COMBAT_TRAIN, "fight-recorder",
@@ -214,17 +218,27 @@ public class FightRecorder extends Module {
         Frame b = replayFrames.get(second);
 
         if (showPlayerGhost.get()) {
-            renderGhost(event, lerp(a.playerX, b.playerX, delta), lerp(a.playerY, b.playerY, delta),
+            renderReplayGhost(event, lerp(a.playerX, b.playerX, delta), lerp(a.playerY, b.playerY, delta),
                 lerp(a.playerZ, b.playerZ, delta), playerSide.get(), playerLine.get());
         }
         if (showOpponentGhost.get()) {
-            renderGhost(event, lerp(a.opponentX, b.opponentX, delta), lerp(a.opponentY, b.opponentY, delta),
+            renderReplayGhost(event, lerp(a.opponentX, b.opponentX, delta), lerp(a.opponentY, b.opponentY, delta),
                 lerp(a.opponentZ, b.opponentZ, delta), opponentSide.get(), opponentLine.get());
         }
     }
 
-    private void renderGhost(Render3DEvent event, double x, double y, double z,
-                             SettingColor side, SettingColor line) {
+    private void renderReplayGhost(Render3DEvent event, double recordedX, double recordedY, double recordedZ,
+                                   SettingColor side, SettingColor line) {
+        // Rotate the saved fight to the direction the player was facing when playback was started,
+        // then place the recording's first player position exactly four blocks ahead of them.
+        double dx = recordedX - replayFrames.get(0).playerX;
+        double dz = recordedZ - replayFrames.get(0).playerZ;
+        double cos = Math.cos(replayYawRadians);
+        double sin = Math.sin(replayYawRadians);
+        double x = replayAnchorX + dx * cos - dz * sin;
+        double z = replayAnchorZ + dx * sin + dz * cos;
+        double y = replayAnchorY + (recordedY - replayFrames.get(0).playerY);
+
         event.renderer.box(x - 0.30, y, z - 0.30, x + 0.30, y + 1.80, z + 0.30,
             side, line, ShapeMode.Both, 0);
     }
@@ -317,6 +331,15 @@ public class FightRecorder extends Module {
 
             replayFrames.clear();
             replayFrames.addAll(loaded);
+
+            // Anchor the replay four blocks in front of the player and rotate its saved path
+            // so it follows the direction they are currently looking.
+            Frame first = replayFrames.get(0);
+            double yaw = Math.toRadians(mc.player.getYRot());
+            replayYawRadians = yaw - Math.toRadians(first.playerYaw);
+            replayAnchorX = mc.player.getX() - Math.sin(yaw) * 4.0;
+            replayAnchorY = mc.player.getY();
+            replayAnchorZ = mc.player.getZ() + Math.cos(yaw) * 4.0;
             replayTick = 0;
             replayPaused.set(false);
             replaying = true;
