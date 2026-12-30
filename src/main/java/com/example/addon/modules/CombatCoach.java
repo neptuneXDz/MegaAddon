@@ -54,7 +54,7 @@ public class CombatCoach extends Module {
     private int distanceSamples;
 
     public CombatCoach() {
-        super(AddonTemplate.CATEGORY, "combat-coach",
+        super(AddonTemplate.COMBAT_TRAIN, "combat-coach",
             "Analyses your manually played fights and gives lightweight performance feedback.");
     }
 
