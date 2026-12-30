@@ -2,12 +2,18 @@ package com.example.addon.modules;
 
 import com.example.addon.AddonTemplate;
 import meteordevelopment.meteorclient.events.entity.player.AttackEntityEvent;
+import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
+import meteordevelopment.meteorclient.renderer.ShapeMode;
+import meteordevelopment.meteorclient.settings.BoolSetting;
+import meteordevelopment.meteorclient.settings.ColorSetting;
+import meteordevelopment.meteorclient.settings.DoubleSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
+import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -22,47 +28,81 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Records per-tick local-player and opponent snapshots for player fights.
- * Data is stored locally as CSV for later replay tooling.
+ * Records fight snapshots and can play the most recently recorded fight back
+ * as lightweight, translucent positional ghost outlines.
  */
 public class FightRecorder extends Module {
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final int TICKS_PER_SECOND = 20;
 
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
+    private final SettingGroup sgReplay = settings.createGroup("Replay");
+    private final SettingGroup sgRender = settings.createGroup("Replay Render");
+
     private final Setting<Integer> endDelay = sgGeneral.add(new IntSetting.Builder()
         .name("end-delay-seconds")
         .description("Seconds without observed combat activity before a recording is saved.")
-        .defaultValue(8)
-        .min(2)
-        .max(60)
-        .sliderMax(30)
-        .build());
+        .defaultValue(8).min(2).max(60).sliderMax(30).build());
 
     private final Setting<Integer> maxDuration = sgGeneral.add(new IntSetting.Builder()
         .name("maximum-duration-seconds")
         .description("Maximum length of a single fight recording.")
-        .defaultValue(300)
-        .min(30)
-        .max(1800)
-        .sliderMax(600)
-        .build());
+        .defaultValue(300).min(30).max(1800).sliderMax(600).build());
+
+    private final Setting<Boolean> replayAfterFight = sgReplay.add(new BoolSetting.Builder()
+        .name("replay-after-fight")
+        .description("Automatically play the last fight after its recording is saved.")
+        .defaultValue(true).build());
+
+    private final Setting<Double> replaySpeed = sgReplay.add(new DoubleSetting.Builder()
+        .name("replay-speed")
+        .description("Playback speed for the positional replay.")
+        .defaultValue(1.0).range(0.25, 3.0).sliderRange(0.25, 3.0).build());
+
+    private final Setting<Boolean> replayPaused = sgReplay.add(new BoolSetting.Builder()
+        .name("replay-paused")
+        .description("Pause or resume the current replay.")
+        .defaultValue(false).build());
+
+    private final Setting<Boolean> showPlayerGhost = sgRender.add(new BoolSetting.Builder()
+        .name("show-your-ghost")
+        .description("Render your recorded position as a translucent outline.")
+        .defaultValue(true).build());
+
+    private final Setting<Boolean> showOpponentGhost = sgRender.add(new BoolSetting.Builder()
+        .name("show-opponent-ghost")
+        .description("Render the opponent's recorded position as a translucent outline.")
+        .defaultValue(true).build());
+
+    private final Setting<SettingColor> playerSide = sgRender.add(new ColorSetting.Builder()
+        .name("your-ghost-side").defaultValue(new SettingColor(70, 170, 255, 35)).build());
+    private final Setting<SettingColor> playerLine = sgRender.add(new ColorSetting.Builder()
+        .name("your-ghost-outline").defaultValue(new SettingColor(70, 170, 255, 210)).build());
+    private final Setting<SettingColor> opponentSide = sgRender.add(new ColorSetting.Builder()
+        .name("opponent-ghost-side").defaultValue(new SettingColor(255, 90, 90, 35)).build());
+    private final Setting<SettingColor> opponentLine = sgRender.add(new ColorSetting.Builder()
+        .name("opponent-ghost-outline").defaultValue(new SettingColor(255, 90, 90, 210)).build());
 
     private final List<String> frames = new ArrayList<>();
+    private final List<Frame> replayFrames = new ArrayList<>();
     private Player opponent;
     private float previousHealth;
     private int quietTicks;
     private int fightTicks;
     private boolean recording;
+    private boolean replaying;
+    private double replayTick;
 
     public FightRecorder() {
         super(AddonTemplate.COMBAT_TRAIN, "fight-recorder",
-            "Records player fight movement, rotations and health snapshots locally for replay playback.");
+            "Records player fights and replays the last fight with lightweight positional ghost outlines.");
     }
 
     @Override
     public void onActivate() {
         clearRecording();
+        replaying = false;
+        replayFrames.clear();
         if (mc.player != null) previousHealth = mc.player.getHealth();
         info("Ready. A recording starts when you attack a player or take damage while a player is nearby.");
     }
@@ -70,6 +110,7 @@ public class FightRecorder extends Module {
     @Override
     public void onDeactivate() {
         if (recording) finishRecording("module disabled");
+        replaying = false;
         clearRecording();
     }
 
@@ -90,6 +131,19 @@ public class FightRecorder extends Module {
     private void onTick(TickEvent.Post event) {
         if (mc.player == null || mc.level == null) return;
 
+        if (replaying) {
+            if (!replayPaused.get()) {
+                replayTick += replaySpeed.get();
+                if (replayTick >= replayFrames.size() - 1) {
+                    replayTick = Math.max(0, replayFrames.size() - 1);
+                    replaying = false;
+                    replayPaused.set(false);
+                    info("Replay finished.");
+                }
+            }
+            if (!recording) return;
+        }
+
         float health = mc.player.getHealth();
         boolean tookDamage = health < previousHealth;
         previousHealth = health;
@@ -108,11 +162,8 @@ public class FightRecorder extends Module {
             return;
         }
 
-        if (tookDamage) {
-            quietTicks = 0;
-        } else {
-            quietTicks++;
-        }
+        if (tookDamage) quietTicks++;
+        else quietTicks++;
 
         recordFrame();
         fightTicks++;
@@ -127,6 +178,8 @@ public class FightRecorder extends Module {
     private void startRecording(Player target) {
         opponent = target;
         recording = true;
+        replaying = false;
+        replayFrames.clear();
         quietTicks = 0;
         fightTicks = 0;
         frames.clear();
@@ -136,15 +189,41 @@ public class FightRecorder extends Module {
     }
 
     private void recordFrame() {
-        frames.add(fightTicks + ","
-            + number(mc.player.getX()) + "," + number(mc.player.getY()) + "," + number(mc.player.getZ()) + ","
-            + number(mc.player.getYRot()) + "," + number(mc.player.getXRot()) + "," + number(mc.player.getHealth()) + ","
-            + number(opponent.getX()) + "," + number(opponent.getY()) + "," + number(opponent.getZ()) + ","
-            + number(opponent.getYRot()) + "," + number(opponent.getXRot()) + "," + number(opponent.getHealth()));
+        Frame frame = new Frame(fightTicks,
+            mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getYRot(), mc.player.getXRot(),
+            opponent.getX(), opponent.getY(), opponent.getZ(), opponent.getYRot(), opponent.getXRot());
+        replayFrames.add(frame);
+        frames.add(frame.toCsv());
     }
 
-    private String number(double value) {
-        return String.format(java.util.Locale.ROOT, "%.4f", value);
+    @EventHandler
+    private void onRender(Render3DEvent event) {
+        if (!replaying || replayFrames.isEmpty() || mc.player == null) return;
+
+        int first = Math.min((int) replayTick, replayFrames.size() - 1);
+        int second = Math.min(first + 1, replayFrames.size() - 1);
+        double delta = replayTick - first;
+        Frame a = replayFrames.get(first);
+        Frame b = replayFrames.get(second);
+
+        if (showPlayerGhost.get()) {
+            renderGhost(event, lerp(a.playerX, b.playerX, delta), lerp(a.playerY, b.playerY, delta),
+                lerp(a.playerZ, b.playerZ, delta), playerSide.get(), playerLine.get());
+        }
+        if (showOpponentGhost.get()) {
+            renderGhost(event, lerp(a.opponentX, b.opponentX, delta), lerp(a.opponentY, b.opponentY, delta),
+                lerp(a.opponentZ, b.opponentZ, delta), opponentSide.get(), opponentLine.get());
+        }
+    }
+
+    private void renderGhost(Render3DEvent event, double x, double y, double z,
+                             SettingColor side, SettingColor line) {
+        event.renderer.box(x - 0.30, y, z - 0.30, x + 0.30, y + 1.80, z + 0.30,
+            side, line, ShapeMode.Both, 0);
+    }
+
+    private double lerp(double from, double to, double delta) {
+        return from + (to - from) * delta;
     }
 
     private void finishRecording(String reason) {
@@ -162,6 +241,12 @@ public class FightRecorder extends Module {
                 ChatUtils.sendMsg(Component.literal("[Fight Recorder] Saved " + (frames.size() - 1)
                     + " frames vs " + (opponent == null ? "unknown" : opponent.getName().getString())
                     + " (" + reason + "): " + file));
+                if (replayAfterFight.get() && replayFrames.size() > 1) {
+                    replayTick = 0;
+                    replayPaused.set(false);
+                    replaying = true;
+                    info("Playing positional replay. Use replay-paused to pause and replay-speed to adjust speed.");
+                }
             } catch (IOException e) {
                 warning("Could not save fight recording: " + e.getMessage());
             }
@@ -176,5 +261,23 @@ public class FightRecorder extends Module {
         quietTicks = 0;
         fightTicks = 0;
         recording = false;
+    }
+
+    private record Frame(int tick, double playerX, double playerY, double playerZ, float playerYaw, float playerPitch,
+                         double opponentX, double opponentY, double opponentZ, float opponentYaw, float opponentPitch) {
+        private String toCsv() {
+            return tick + "," + number(playerX) + "," + number(playerY) + "," + number(playerZ) + ","
+                + number(playerYaw) + "," + number(playerPitch) + ",0,"
+                + number(opponentX) + "," + number(opponentY) + "," + number(opponentZ) + ","
+                + number(opponentYaw) + "," + number(opponentPitch) + ",0";
+        }
+
+        private static String number(double value) {
+            return String.format(java.util.Locale.ROOT, "%.4f", value);
+        }
+    }
+
+    private static String number(double value) {
+        return Frame.number(value);
     }
 }
