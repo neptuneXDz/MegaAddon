@@ -33,6 +33,7 @@ import com.example.addon.modules.ShieldPunish;
 import com.example.addon.modules.Companion;
 import com.example.addon.modules.PortalCalculator;
 import com.example.addon.modules.PortalHistory;
+import com.example.addon.modules.CombatCoach;
 import orbiter.modules.misc.AntiStaff;
 import orbiter.modules.misc.EnchCracker;
 import orbiter.modules.misc.ItemStealer;
@@ -106,6 +107,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new Companion());
         Modules.get().add(new PortalCalculator());
         Modules.get().add(new PortalHistory());
+        Modules.get().add(new CombatCoach());
 
         // Commands
         Commands.add(new CommandExample());
