@@ -1,0 +1,180 @@
+package com.example.addon.modules;
+
+import com.example.addon.AddonTemplate;
+import meteordevelopment.meteorclient.events.entity.player.AttackEntityEvent;
+import meteordevelopment.meteorclient.events.world.TickEvent;
+import meteordevelopment.meteorclient.settings.BoolSetting;
+import meteordevelopment.meteorclient.settings.DoubleSetting;
+import meteordevelopment.meteorclient.settings.Setting;
+import meteordevelopment.meteorclient.settings.SettingGroup;
+import meteordevelopment.meteorclient.systems.modules.Module;
+import meteordevelopment.meteorclient.utils.player.ChatUtils;
+import meteordevelopment.orbit.EventHandler;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+
+/**
+ * Observes manually initiated fights and reports basic combat performance.
+ * It never sends attacks, changes slots, or controls player movement.
+ */
+public class CombatCoach extends Module {
+    private final SettingGroup sgGeneral = settings.getDefaultGroup();
+
+    private final Setting<Double> range = sgGeneral.add(new DoubleSetting.Builder()
+        .name("tracking-range")
+        .description("Maximum distance at which the current opponent is tracked.")
+        .defaultValue(8)
+        .range(2, 16)
+        .sliderMax(16)
+        .build());
+
+    private final Setting<Boolean> liveTips = sgGeneral.add(new BoolSetting.Builder()
+        .name("live-tips")
+        .description("Show short feedback when an attack appears to miss or land.")
+        .defaultValue(false)
+        .build());
+
+    private final Setting<Boolean> fightReports = sgGeneral.add(new BoolSetting.Builder()
+        .name("fight-reports")
+        .description("Print a summary after combat has been inactive for a short time.")
+        .defaultValue(true)
+        .build());
+
+    private LivingEntity opponent;
+    private float previousOpponentHealth;
+    private float previousPlayerHealth;
+    private float damageDealt;
+    private float damageReceived;
+    private int attacks;
+    private int landedHits;
+    private int ticksSinceActivity;
+    private int ticksSinceAttack;
+    private double distanceTotal;
+    private int distanceSamples;
+
+    public CombatCoach() {
+        super(AddonTemplate.CATEGORY, "combat-coach",
+            "Analyses your manually played fights and gives lightweight performance feedback.");
+    }
+
+    @Override
+    public void onActivate() {
+        resetFight();
+        if (mc.player != null) previousPlayerHealth = mc.player.getHealth();
+    }
+
+    @Override
+    public void onDeactivate() {
+        resetFight();
+    }
+
+    @EventHandler
+    private void onAttack(AttackEntityEvent event) {
+        if (mc.player == null || mc.level == null) return;
+        if (!(event.entity instanceof LivingEntity target) || target == mc.player) return;
+        if (!target.isAlive() || mc.player.distanceTo(target) > range.get()) return;
+
+        if (opponent != target) {
+            finishFight();
+            startFight(target);
+        }
+
+        attacks++;
+        ticksSinceActivity = 0;
+        ticksSinceAttack = 0;
+        previousOpponentHealth = target.getHealth();
+        if (distanceSamples < 1000) {
+            distanceTotal += mc.player.distanceTo(target);
+            distanceSamples++;
+        }
+    }
+
+    @EventHandler
+    private void onTick(TickEvent.Post event) {
+        if (mc.player == null || mc.level == null) return;
+
+        float playerHealth = mc.player.getHealth();
+        if (previousPlayerHealth > playerHealth) {
+            damageReceived += previousPlayerHealth - playerHealth;
+            ticksSinceActivity = 0;
+        }
+        previousPlayerHealth = playerHealth;
+
+        if (opponent == null) return;
+        if (!opponent.isAlive() || opponent.isRemoved()
+            || mc.player.distanceTo(opponent) > range.get()) {
+            finishFight();
+            resetFight();
+            return;
+        }
+
+        float health = opponent.getHealth();
+        if (health < previousOpponentHealth) {
+            float dealt = previousOpponentHealth - health;
+            damageDealt += dealt;
+            landedHits++;
+            ticksSinceActivity = 0;
+            if (liveTips.get()) {
+                ChatUtils.sendMsg(Component.literal("[Combat Coach] Hit confirmed: "
+                    + String.format(java.util.Locale.ROOT, "%.1f", dealt) + " damage."));
+            }
+        }
+        previousOpponentHealth = health;
+
+        ticksSinceActivity++;
+        ticksSinceAttack++;
+        if (ticksSinceActivity >= 100) {
+            finishFight();
+            resetFight();
+        }
+    }
+
+    private void startFight(LivingEntity target) {
+        opponent = target;
+        previousOpponentHealth = target.getHealth();
+        previousPlayerHealth = mc.player != null ? mc.player.getHealth() : 0;
+        damageDealt = 0;
+        damageReceived = 0;
+        attacks = 0;
+        landedHits = 0;
+        ticksSinceActivity = 0;
+        ticksSinceAttack = 0;
+        distanceTotal = 0;
+        distanceSamples = 0;
+    }
+
+    private void finishFight() {
+        if (opponent == null || attacks == 0) return;
+        int missed = Math.max(0, attacks - landedHits);
+        double accuracy = attacks == 0 ? 0 : landedHits * 100.0 / attacks;
+        double averageDistance = distanceSamples == 0 ? 0 : distanceTotal / distanceSamples;
+
+        if (fightReports.get()) {
+            ChatUtils.sendMsg(Component.literal("[Combat Coach] Fight vs "
+                + opponent.getName().getString() + " | Hits: " + landedHits + "/" + attacks
+                + " (" + String.format(java.util.Locale.ROOT, "%.0f", accuracy) + "%)"
+                + " | Damage dealt: " + String.format(java.util.Locale.ROOT, "%.1f", damageDealt)
+                + " | Received: " + String.format(java.util.Locale.ROOT, "%.1f", damageReceived)
+                + " | Avg. range: " + String.format(java.util.Locale.ROOT, "%.1f", averageDistance)
+                + " blocks."));
+            if (missed > landedHits && liveTips.get()) {
+                ChatUtils.sendMsg(Component.literal("[Combat Coach] Many swings did not register. Try staying within reach and timing attacks after cooldown."));
+            } else if (damageReceived > damageDealt && liveTips.get()) {
+                ChatUtils.sendMsg(Component.literal("[Combat Coach] You took more damage than you dealt. Consider creating space or improving your timing."));
+            }
+        }
+    }
+
+    private void resetFight() {
+        opponent = null;
+        damageDealt = 0;
+        damageReceived = 0;
+        attacks = 0;
+        landedHits = 0;
+        ticksSinceActivity = 0;
+        ticksSinceAttack = 0;
+        distanceTotal = 0;
+        distanceSamples = 0;
+    }
+}
