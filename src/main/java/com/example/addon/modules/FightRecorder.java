@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -48,11 +49,6 @@ public class FightRecorder extends Module {
         .name("maximum-duration-seconds")
         .description("Maximum length of a single fight recording.")
         .defaultValue(300).min(30).max(1800).sliderMax(600).build());
-
-    private final Setting<Boolean> playLastReplay = sgReplay.add(new BoolSetting.Builder()
-        .name("play-last-replay")
-        .description("Set to true to start playing the most recently recorded fight. It resets automatically.")
-        .defaultValue(false).build());
 
     private final Setting<Double> replaySpeed = sgReplay.add(new DoubleSetting.Builder()
         .name("replay-speed")
@@ -85,6 +81,8 @@ public class FightRecorder extends Module {
 
     private final List<String> frames = new ArrayList<>();
     private final List<Frame> replayFrames = new ArrayList<>();
+    private final List<FightOption> fightOptions = new ArrayList<>();
+    private Path recordingsDirectory;
     private Player opponent;
     private float previousHealth;
     private int quietTicks;
@@ -103,6 +101,7 @@ public class FightRecorder extends Module {
         clearRecording();
         replaying = false;
         replayFrames.clear();
+        refreshFightOptions();
         if (mc.player != null) previousHealth = mc.player.getHealth();
         info("Ready. A recording starts when you attack a player or take damage while a player is nearby.");
     }
@@ -131,15 +130,11 @@ public class FightRecorder extends Module {
     private void onTick(TickEvent.Post event) {
         if (mc.player == null || mc.level == null) return;
 
-        if (playLastReplay.get()) {
-            playLastReplay.set(false);
-            if (replayFrames.size() > 1) {
-                replayTick = 0;
-                replayPaused.set(false);
-                replaying = true;
-                info("Playing your last recorded fight.");
-            } else {
-                info("No completed fight recording is available yet.");
+        for (FightOption option : fightOptions) {
+            if (option.playSetting.get()) {
+                option.playSetting.set(false);
+                loadReplay(option);
+                break;
             }
         }
 
@@ -254,7 +249,8 @@ public class FightRecorder extends Module {
                     + " frames vs " + (opponent == null ? "unknown" : opponent.getName().getString())
                     + " (" + reason + "): " + file));
                 replaying = false;
-                info("Fight saved. Set play-last-replay to true in the Replay settings whenever you want to watch it.");
+                refreshFightOptions();
+                info("Fight saved as Fight " + fightOptions.size() + ". Select it in the Replay settings whenever you want to watch it.");
             } catch (IOException e) {
                 warning("Could not save fight recording: " + e.getMessage());
             }
@@ -262,6 +258,75 @@ public class FightRecorder extends Module {
 
         clearRecording();
     }
+
+
+    private void refreshFightOptions() {
+        if (recordingsDirectory == null) {
+            recordingsDirectory = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
+                .resolve("megaaddon").resolve("fight-recordings");
+        }
+
+        List<Path> filesOnDisk = new ArrayList<>();
+        try {
+            if (Files.isDirectory(recordingsDirectory)) {
+                try (var paths = Files.list(recordingsDirectory)) {
+                    paths.filter(path -> path.getFileName().toString().endsWith(".csv"))
+                        .sorted(Comparator.comparing(path -> path.getFileName().toString()))
+                        .forEach(filesOnDisk::add);
+                }
+            }
+        } catch (IOException e) {
+            warning("Could not list saved fights: " + e.getMessage());
+            return;
+        }
+
+        for (Path file : filesOnDisk) {
+            boolean known = fightOptions.stream().anyMatch(option -> option.file.equals(file));
+            if (known) continue;
+
+            int number = fightOptions.size() + 1;
+            Setting<Boolean> setting = sgReplay.add(new BoolSetting.Builder()
+                .name("Fight " + number)
+                .description("Set true to play this saved fight. It resets automatically.")
+                .defaultValue(false)
+                .build());
+            fightOptions.add(new FightOption(file, setting));
+        }
+    }
+
+    private void loadReplay(FightOption option) {
+        try {
+            List<String> lines = Files.readAllLines(option.file, StandardCharsets.UTF_8);
+            List<Frame> loaded = new ArrayList<>();
+            for (int i = 1; i < lines.size(); i++) {
+                String[] values = lines.get(i).split(",");
+                if (values.length != 13) continue;
+                loaded.add(new Frame(
+                    Integer.parseInt(values[0]),
+                    Double.parseDouble(values[1]), Double.parseDouble(values[2]), Double.parseDouble(values[3]),
+                    Float.parseFloat(values[4]), Float.parseFloat(values[5]), Float.parseFloat(values[6]),
+                    Double.parseDouble(values[7]), Double.parseDouble(values[8]), Double.parseDouble(values[9]),
+                    Float.parseFloat(values[10]), Float.parseFloat(values[11]), Float.parseFloat(values[12])
+                ));
+            }
+
+            if (loaded.size() < 2) {
+                info("That fight recording is empty or damaged.");
+                return;
+            }
+
+            replayFrames.clear();
+            replayFrames.addAll(loaded);
+            replayTick = 0;
+            replayPaused.set(false);
+            replaying = true;
+            info("Playing Fight " + (fightOptions.indexOf(option) + 1) + ".");
+        } catch (IOException | NumberFormatException e) {
+            warning("Could not load that fight: " + e.getMessage());
+        }
+    }
+
+    private record FightOption(Path file, Setting<Boolean> playSetting) {}
 
     private void clearRecording() {
         frames.clear();
