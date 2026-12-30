@@ -108,7 +108,7 @@ public class FightRecorder extends Module {
             return;
         }
 
-        if (tookDamage || (mc.player.distanceTo(opponent) <= 6 && mc.player.getLastHurtMob() == opponent)) {
+        if (tookDamage) {
             quietTicks = 0;
         } else {
             quietTicks++;
