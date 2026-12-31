@@ -25,7 +25,7 @@ public class PlayerVfx extends Module {
     private final SettingGroup sgAfterImage = settings.createGroup("After Image");
 
     private final Setting<Boolean> energyWings = sgGeneral.add(new BoolSetting.Builder()
-        .name("energy-wings").description("Render geometric energy wings behind your player.")
+        .name("energy-wings").description("Render layered black and purple feathered wings behind your player.")
         .defaultValue(true).build());
 
     private final Setting<Boolean> afterImage = sgGeneral.add(new BoolSetting.Builder()
@@ -54,11 +54,11 @@ public class PlayerVfx extends Module {
 
     private final Setting<SettingColor> wingColor = sgWings.add(new ColorSetting.Builder()
         .name("color").description("Energy wing colour.")
-        .defaultValue(new SettingColor(70, 190, 255, 220)).build());
+        .defaultValue(new SettingColor(12, 8, 22, 245)).build());
 
     private final Setting<SettingColor> wingAccent = sgWings.add(new ColorSetting.Builder()
         .name("accent").description("Accent colour for the outer wing edges.")
-        .defaultValue(new SettingColor(180, 100, 255, 210)).build());
+        .defaultValue(new SettingColor(155, 55, 235, 235)).build());
 
     private final Setting<Integer> copies = sgAfterImage.add(new IntSetting.Builder()
         .name("copies").description("Maximum number of afterimages to keep.")
@@ -143,38 +143,99 @@ public class PlayerVfx extends Module {
         double yaw = Math.toRadians(mc.player.getYRot());
         double rightX = Math.cos(yaw), rightZ = Math.sin(yaw);
         double backX = Math.sin(yaw), backZ = -Math.cos(yaw);
-        double flap = animateWings.get() ? Math.sin(mc.level.getGameTime() * 0.16) * 0.12 : 0;
-        double rootX = mc.player.getX() + backX * 0.24;
-        double rootY = mc.player.getY() + 1.28;
-        double rootZ = mc.player.getZ() + backZ * 0.24;
+        double flap = animateWings.get() ? Math.sin(mc.level.getGameTime() * 0.12) * 0.045 : 0;
+        double rootX = mc.player.getX() + backX * 0.27;
+        double rootY = mc.player.getY() + 1.22;
+        double rootZ = mc.player.getZ() + backZ * 0.27;
         double spread = wingSpread.get(), height = wingHeight.get();
-        SettingColor main = wingColor.get(), edge = wingAccent.get();
+        SettingColor black = wingColor.get(), purple = wingAccent.get();
+        SettingColor shadow = new SettingColor(4, 3, 10, 245);
+        SettingColor deepPurple = new SettingColor(
+            Math.max(0, purple.r * 3 / 5), Math.max(0, purple.g * 3 / 5),
+            Math.max(0, purple.b * 3 / 5), Math.min(245, purple.a));
+        int count = featherCount.get();
 
+        // A broad, filled silhouette gives the wings a solid body rather than a wireframe look.
         for (int side : new int[]{-1, 1}) {
-            double tipX = rootX + rightX * side * spread + backX * 0.10;
-            double tipY = rootY + height + flap;
-            double tipZ = rootZ + rightZ * side * spread + backZ * 0.10;
-            double outerX = rootX + rightX * side * spread * 0.92 + backX * 0.16;
-            double outerY = rootY + height * 0.34 + flap * 0.35;
-            double outerZ = rootZ + rightZ * side * spread * 0.92 + backZ * 0.16;
+            wingQuad(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
+                0.00, 0.03, 0.18, height * 0.62, spread * 0.94, height * 0.93 + flap,
+                spread, height * 0.10 + flap * 0.25, shadow, black, 0.015);
 
-            event.renderer.line(rootX, rootY, rootZ, tipX, tipY, tipZ, main);
-            event.renderer.line(rootX, rootY, rootZ, outerX, outerY, outerZ, edge);
-            event.renderer.line(outerX, outerY, outerZ, tipX, tipY, tipZ, edge);
-
-            int count = featherCount.get();
+            // Individual overlapping feather panels form the scalloped outer edge.
             for (int i = 0; i < count; i++) {
-                double t = (i + 1.0) / (count + 1.0);
-                double baseX = rootX + (tipX - rootX) * t;
-                double baseY = rootY + (tipY - rootY) * t;
-                double baseZ = rootZ + (tipZ - rootZ) * t;
-                double featherT = Math.min(1.0, t + 0.28);
-                double endX = rootX + (outerX - rootX) * featherT;
-                double endY = rootY + (outerY - rootY) * featherT - 0.10;
-                double endZ = rootZ + (outerZ - rootZ) * featherT;
-                event.renderer.line(baseX, baseY, baseZ, endX, endY, endZ, main);
+                double t = i / (double) Math.max(1, count - 1);
+                double startU = spread * (0.08 + t * 0.57);
+                double startV = height * (0.16 + (1.0 - t) * 0.34);
+                double endU = spread * (0.43 + t * 0.57);
+                double endV = height * (0.04 + (1.0 - t) * 0.86) + flap * (0.25 + t * 0.7);
+                double width = height * (0.18 - t * 0.045);
+
+                wingQuad(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
+                    startU, startV - width * 0.42,
+                    startU + spread * 0.12, startV + width * 0.48,
+                    endU, endV,
+                    endU - spread * 0.13, endV - width,
+                    shadow, (i % 2 == 0 ? deepPurple : black), 0.035 + t * 0.025);
+
+                // Purple shafts and fine edge highlights make each feather read as textured.
+                wingLine(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
+                    startU + spread * 0.045, startV,
+                    endU - spread * 0.045, endV - width * 0.25,
+                    purple, 0.055);
             }
+
+            // Inner coverts overlap the feather roots, creating a layered wing shoulder.
+            for (int i = 0; i < 3; i++) {
+                double u = spread * (0.10 + i * 0.13);
+                double v = height * (0.48 - i * 0.10);
+                wingQuad(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
+                    u, v - height * 0.10,
+                    u + spread * 0.22, v + height * 0.08,
+                    u + spread * 0.34, v - height * 0.05 + flap,
+                    u + spread * 0.12, v - height * 0.18,
+                    black, deepPurple, 0.075);
+            }
+
+            // A restrained purple rim traces the silhouette without turning it into a hologram.
+            wingLine(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
+                spread * 0.08, height * 0.56,
+                spread * 0.98, height * 0.11 + flap * 0.25, purple, 0.095);
+            wingLine(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
+                spread * 0.08, height * 0.56,
+                spread * 0.92, height * 0.91 + flap, purple, 0.095);
         }
+    }
+
+    private void wingQuad(Render3DEvent event, double rx, double ry, double rz,
+                          double rightX, double rightZ, double backX, double backZ, int side,
+                          double u1, double v1, double u2, double v2,
+                          double u3, double v3, double u4, double v4,
+                          SettingColor c1, SettingColor c2, double depth) {
+        double[] a = wingPoint(rx, ry, rz, rightX, rightZ, backX, backZ, side, u1, v1, depth);
+        double[] b = wingPoint(rx, ry, rz, rightX, rightZ, backX, backZ, side, u2, v2, depth);
+        double[] c = wingPoint(rx, ry, rz, rightX, rightZ, backX, backZ, side, u3, v3, depth);
+        double[] d = wingPoint(rx, ry, rz, rightX, rightZ, backX, backZ, side, u4, v4, depth);
+        event.renderer.quad(a[0], a[1], a[2], b[0], b[1], b[2],
+            c[0], c[1], c[2], d[0], d[1], d[2], c1, c2, c2, c1);
+    }
+
+    private void wingLine(Render3DEvent event, double rx, double ry, double rz,
+                          double rightX, double rightZ, double backX, double backZ, int side,
+                          double u1, double v1, double u2, double v2,
+                          SettingColor color, double depth) {
+        double[] a = wingPoint(rx, ry, rz, rightX, rightZ, backX, backZ, side, u1, v1, depth);
+        double[] b = wingPoint(rx, ry, rz, rightX, rightZ, backX, backZ, side, u2, v2, depth);
+        event.renderer.line(a[0], a[1], a[2], b[0], b[1], b[2], color);
+    }
+
+    private double[] wingPoint(double rx, double ry, double rz,
+                               double rightX, double rightZ, double backX, double backZ,
+                               int side, double u, double v, double depth) {
+        return new double[] {
+            rx + rightX * side * u + backX * depth,
+            ry + v,
+            rz + rightZ * side * u + backZ * depth
+        };
     }
 
     private void renderAfterImages(Render3DEvent event) {
