@@ -143,66 +143,71 @@ public class PlayerVfx extends Module {
         double yaw = Math.toRadians(mc.player.getYRot());
         double rightX = Math.cos(yaw), rightZ = Math.sin(yaw);
         double backX = Math.sin(yaw), backZ = -Math.cos(yaw);
-        double flap = animateWings.get() ? Math.sin(mc.level.getGameTime() * 0.12) * 0.045 : 0;
-        double rootX = mc.player.getX() + backX * 0.27;
-        double rootY = mc.player.getY() + 1.22;
-        double rootZ = mc.player.getZ() + backZ * 0.27;
+        double flap = animateWings.get() ? Math.sin(mc.level.getGameTime() * 0.12) * 0.035 : 0;
+        double rootX = mc.player.getX() + backX * 0.30;
+        double rootY = mc.player.getY() + 1.28;
+        double rootZ = mc.player.getZ() + backZ * 0.30;
         double spread = wingSpread.get(), height = wingHeight.get();
         SettingColor black = wingColor.get(), purple = wingAccent.get();
-        SettingColor shadow = new SettingColor(4, 3, 10, 245);
         SettingColor deepPurple = new SettingColor(
             Math.max(0, purple.r * 3 / 5), Math.max(0, purple.g * 3 / 5),
             Math.max(0, purple.b * 3 / 5), Math.min(245, purple.a));
-        int count = featherCount.get();
+        int count = Math.max(5, featherCount.get());
 
-        // A broad, filled silhouette gives the wings a solid body rather than a wireframe look.
+        // Build each wing from separate tapered feathers. No solid triangular backing panel:
+        // the gaps and overlapping feather tips create a softer, recognisable wing silhouette.
         for (int side : new int[]{-1, 1}) {
-            wingQuad(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
-                0.00, 0.03, 0.18, height * 0.62, spread * 0.94, height * 0.93 + flap,
-                spread, height * 0.10 + flap * 0.25, shadow, black, 0.015);
-
-            // Individual overlapping feather panels form the scalloped outer edge.
             for (int i = 0; i < count; i++) {
-                double t = i / (double) Math.max(1, count - 1);
-                double startU = spread * (0.08 + t * 0.57);
-                double startV = height * (0.16 + (1.0 - t) * 0.34);
-                double endU = spread * (0.43 + t * 0.57);
-                double endV = height * (0.04 + (1.0 - t) * 0.86) + flap * (0.25 + t * 0.7);
-                double width = height * (0.18 - t * 0.045);
+                double t = i / (double) (count - 1);
+                double rootU = spread * (0.07 + t * 0.13);
+                double rootV = height * (0.48 - t * 0.08);
+                double tipU = spread * (0.48 + t * 0.49);
+                double tipV = height * (0.82 - t * 0.88) + flap * (0.35 + t * 0.65);
+                double w = height * (0.105 - t * 0.018);
 
+                // Dark feather body.
                 wingQuad(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
-                    startU, startV - width * 0.42,
-                    startU + spread * 0.12, startV + width * 0.48,
-                    endU, endV,
-                    endU - spread * 0.13, endV - width,
-                    shadow, (i % 2 == 0 ? deepPurple : black), 0.035 + t * 0.025);
+                    rootU, rootV + w, rootU + spread * 0.10, rootV - w * 0.45,
+                    tipU, tipV, tipU - spread * 0.10, tipV - w * 0.55,
+                    black, black, 0.025 + t * 0.006);
 
-                // Purple shafts and fine edge highlights make each feather read as textured.
+                // Purple inner vane, inset from the feather edge for a layered texture.
+                wingQuad(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
+                    rootU + spread * 0.055, rootV + w * 0.48,
+                    rootU + spread * 0.13, rootV - w * 0.18,
+                    tipU - spread * 0.055, tipV + w * 0.12,
+                    tipU - spread * 0.16, tipV - w * 0.42,
+                    (i % 2 == 0 ? purple : deepPurple),
+                    (i % 2 == 0 ? deepPurple : purple), 0.038 + t * 0.006);
+            }
+
+            // Short overlapping cover feathers soften the shoulder and hide the feather roots.
+            for (int i = 0; i < 4; i++) {
+                double u = spread * (0.10 + i * 0.105);
+                double v = height * (0.48 - i * 0.045);
+                double length = spread * (0.22 + i * 0.035);
+                wingQuad(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
+                    u, v + height * 0.09,
+                    u + spread * 0.09, v + height * 0.015,
+                    u + length, v - height * (0.10 + i * 0.025) + flap * 0.35,
+                    u + length * 0.78, v - height * 0.19,
+                    black, black, 0.075 + i * 0.004);
+                wingQuad(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
+                    u + spread * 0.045, v + height * 0.055,
+                    u + spread * 0.11, v + height * 0.005,
+                    u + length * 0.82, v - height * 0.075 + flap * 0.35,
+                    u + length * 0.67, v - height * 0.12,
+                    deepPurple, purple, 0.088 + i * 0.004);
+            }
+
+            // A few thin shafts add detail without outlining the entire wing as a flat polygon.
+            for (int i = 1; i < count; i += 2) {
+                double t = i / (double) (count - 1);
                 wingLine(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
-                    startU + spread * 0.045, startV,
-                    endU - spread * 0.045, endV - width * 0.25,
-                    purple, 0.055);
+                    spread * (0.13 + t * 0.10), height * (0.46 - t * 0.08),
+                    spread * (0.46 + t * 0.46), height * (0.82 - t * 0.88) + flap * (0.35 + t * 0.65),
+                    deepPurple, 0.10);
             }
-
-            // Inner coverts overlap the feather roots, creating a layered wing shoulder.
-            for (int i = 0; i < 3; i++) {
-                double u = spread * (0.10 + i * 0.13);
-                double v = height * (0.48 - i * 0.10);
-                wingQuad(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
-                    u, v - height * 0.10,
-                    u + spread * 0.22, v + height * 0.08,
-                    u + spread * 0.34, v - height * 0.05 + flap,
-                    u + spread * 0.12, v - height * 0.18,
-                    black, deepPurple, 0.075);
-            }
-
-            // A restrained purple rim traces the silhouette without turning it into a hologram.
-            wingLine(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
-                spread * 0.08, height * 0.56,
-                spread * 0.98, height * 0.11 + flap * 0.25, purple, 0.095);
-            wingLine(event, rootX, rootY, rootZ, rightX, rightZ, backX, backZ, side,
-                spread * 0.08, height * 0.56,
-                spread * 0.92, height * 0.91 + flap, purple, 0.095);
         }
     }
 
