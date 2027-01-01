@@ -112,8 +112,9 @@ public class BaseFinder extends Module {
                 if (matches >= minimumMatches.get()) {
                     ChunkPos pos = new ChunkPos(x, z);
                     if (detected.add(pos) && chatFeedback.get()) {
+                        String confidence = matches >= 10 ? "high" : matches >= 6 ? "medium" : "low";
                         ChatUtils.sendMsg(Component.nullToEmpty(
-                            "Possible base activity detected near X" + pos.getMiddleBlockX()
+                            "Possible base activity (" + confidence + " confidence) near X" + pos.getMiddleBlockX()
                                 + ", Z" + pos.getMiddleBlockZ() + " (" + matches + " matching blocks)."));
                     }
                 }
