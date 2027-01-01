@@ -139,7 +139,7 @@ public class GrimAura extends Module {
         Vec3 point = aimPoint(target);
         double yaw = yawTo(point);
         double pitch = pitchTo(point);
-        float nextYaw = rotateToward(mc.player.getYRot(), (float) yaw, (float) turnSpeed.get());
+        float nextYaw = rotateToward(mc.player.getYRot(), (float) yaw, turnSpeed.get().floatValue());
         float nextPitch = rotateToward(mc.player.getXRot(), (float) pitch, (float) turnSpeed.get());
         mc.player.setYRot(nextYaw);
         mc.player.setXRot(Mth.clamp(nextPitch, -90.0f, 90.0f));
@@ -158,7 +158,7 @@ public class GrimAura extends Module {
 
         Entity attackTarget = target;
         mc.gameMode.attack(mc.player, attackTarget);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        // The vanilla game-mode attack path handles the normal attack interaction.
     }
 
     private LivingEntity findTarget() {
