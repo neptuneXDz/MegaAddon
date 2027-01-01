@@ -58,6 +58,22 @@ public class AreaTools extends Module {
         .defaultValue(true)
         .build());
 
+    private final Setting<Boolean> autoRepair = sgBuilding.add(new BoolSetting.Builder()
+        .name("auto-repair")
+        .description("Keep monitoring the selected hollow shell and rebuild blocks when they are removed.")
+        .defaultValue(false)
+        .visible(() -> mode.get() == Mode.Building)
+        .build());
+
+    private final Setting<Integer> repairScanInterval = sgBuilding.add(new IntSetting.Builder()
+        .name("repair-scan-interval")
+        .description("Ticks between checks for missing shell blocks while Auto Repair is enabled.")
+        .defaultValue(40)
+        .min(10)
+        .sliderRange(10, 200)
+        .visible(() -> mode.get() == Mode.Building && autoRepair.get())
+        .build());
+
     private final Setting<Integer> buildingHeight = sgBuilding.add(new IntSetting.Builder()
         .name("height")
         .description("Height of the hollow box, including its floor and roof.")
@@ -143,6 +159,8 @@ public class AreaTools extends Module {
     private final List<BlockPos> pendingBlocks = new ArrayList<>();
     private final List<BlockPos> buildingBlocks = new ArrayList<>();
     private boolean waitingForBuildingBlocks;
+    private boolean buildCompleteNotified;
+    private int buildScanTicks;
     private BlockPos activeTarget;
     private boolean autoDigPrepared;
     private boolean areaTooLarge;
@@ -161,6 +179,8 @@ public class AreaTools extends Module {
         pendingBlocks.clear();
         buildingBlocks.clear();
         waitingForBuildingBlocks = false;
+        buildCompleteNotified = false;
+        buildScanTicks = 0;
         activeTarget = null;
         autoDigPrepared = false;
         areaTooLarge = false;
@@ -318,6 +338,8 @@ public class AreaTools extends Module {
     private void prepareBuilding() {
         buildingBlocks.clear();
         waitingForBuildingBlocks = false;
+        buildCompleteNotified = false;
+        buildScanTicks = 0;
         if (!hasSelection() || mc.level == null) return;
 
         int minX = Math.min(firstCorner.getX(), secondCorner.getX());
@@ -341,14 +363,28 @@ public class AreaTools extends Module {
     }
 
     private void onBuildingTick() {
-        if (!hasSelection() || mc.player == null || mc.level == null || buildingBlocks.isEmpty()) return;
+        if (!hasSelection() || mc.player == null || mc.level == null) return;
 
-        // Remove positions already occupied by solid blocks or otherwise not replaceable.
+        // Never overwrite existing solid blocks; only place into missing/replacable shell positions.
         buildingBlocks.removeIf(pos -> !mc.level.getBlockState(pos).canBeReplaced());
         if (buildingBlocks.isEmpty()) {
-            message("Building complete: hollow box constructed.");
-            toggle();
-            return;
+            if (!autoRepair.get()) {
+                if (!buildCompleteNotified) {
+                    message("Building complete: hollow box constructed.");
+                    buildCompleteNotified = true;
+                }
+                toggle();
+                return;
+            }
+            if (!buildCompleteNotified) {
+                message("Building complete. Auto Repair is monitoring the shell for missing blocks.");
+                buildCompleteNotified = true;
+            }
+            if (++buildScanTicks < repairScanInterval.get()) return;
+            buildScanTicks = 0;
+            scanMissingBuildingBlocks();
+            if (buildingBlocks.isEmpty()) return;
+            buildCompleteNotified = false;
         }
 
         FindItemResult blockSlot = InvUtils.findInHotbar(stack -> isAllowedBuildingBlock(stack));
@@ -367,6 +403,25 @@ public class AreaTools extends Module {
             if (BlockUtils.place(pos, blockSlot, false, 0)) {
                 buildingBlocks.remove(i);
                 return;
+            }
+        }
+    }
+
+    private void scanMissingBuildingBlocks() {
+        int minX = Math.min(firstCorner.getX(), secondCorner.getX());
+        int maxX = Math.max(firstCorner.getX(), secondCorner.getX());
+        int minZ = Math.min(firstCorner.getZ(), secondCorner.getZ());
+        int maxZ = Math.max(firstCorner.getZ(), secondCorner.getZ());
+        int baseY = Math.min(firstCorner.getY(), secondCorner.getY());
+        int topY = baseY + buildingHeight.get() - 1;
+        for (int y = baseY; y <= topY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    boolean shell = y == baseY || y == topY || x == minX || x == maxX || z == minZ || z == maxZ;
+                    if (!shell) continue;
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (mc.level.getBlockState(pos).canBeReplaced() && !buildingBlocks.contains(pos)) buildingBlocks.add(pos);
+                }
             }
         }
     }
