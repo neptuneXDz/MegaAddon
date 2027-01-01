@@ -125,6 +125,14 @@ public class OreGlow extends Module {
             return;
         }
 
+        // If the player travels far while a large scan is being processed, restart
+        // around the new position instead of publishing markers from a stale location.
+        int refreshDistance = Math.max(4, scanRadius / 2);
+        if (mc.player.blockPosition().distSqr(scanOrigin) > (long) refreshDistance * refreshDistance) {
+            startScan();
+            return;
+        }
+
         processScanBatch();
     }
 
