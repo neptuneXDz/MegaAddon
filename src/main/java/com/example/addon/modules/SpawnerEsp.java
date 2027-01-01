@@ -93,6 +93,16 @@ public class SpawnerEsp extends Module {
             .defaultValue(true)
             .build());
 
+    private final Setting<Integer> scanRadius = sgGeneral.add(new IntSetting.Builder()
+            .name("scan-radius")
+            .description("Maximum chunk radius to inspect for spawners.")
+            .defaultValue(6).min(1).sliderRange(1, 16).build());
+
+    private final Setting<Integer> scanInterval = sgGeneral.add(new IntSetting.Builder()
+            .name("scan-interval")
+            .description("Ticks between scans to reduce client workload.")
+            .defaultValue(20).min(1).sliderRange(1, 100).build());
+
     private final Setting<ShapeMode> shapeMode = sgRender.add(new EnumSetting.Builder<ShapeMode>()
             .name("shape-mode")
             .description("How the shapes are rendered.")
@@ -231,6 +241,8 @@ public class SpawnerEsp extends Module {
                     && findDungeon.get())
             .build());
 
+    private int scanTicks;
+
     private final Set<BlockPos> positions = Collections.synchronizedSet(new HashSet<>());
     private final Set<FoundSpawner> foundSpawners = Collections.synchronizedSet(new HashSet<>());
 
@@ -242,22 +254,26 @@ public class SpawnerEsp extends Module {
     public void onDeactivate() {
         foundSpawners.clear();
         positions.clear();
+        scanTicks = 0;
     }
 
     @EventHandler
     private void onGameLeft(GameLeftEvent event) {
         foundSpawners.clear();
         positions.clear();
+        scanTicks = 0;
     }
 
     @EventHandler
     private void onPreTick(TickEvent.Pre event) {
         if (mc.level == null || mc.player == null)
             return;
+        if (++scanTicks < scanInterval.get()) return;
+        scanTicks = 0;
         // Inspect only already-loaded chunks in a bounded area.
         int centerX = mc.player.blockPosition().getX() >> 4;
         int centerZ = mc.player.blockPosition().getZ() >> 4;
-        int radius = Math.min(32, Math.max(1, renderDistance.get()));
+        int radius = Math.min(16, Math.max(1, scanRadius.get()));
         for (int x = centerX - radius; x <= centerX + radius; x++) {
             for (int z = centerZ - radius; z <= centerZ + radius; z++) {
                 LevelChunk chunk = mc.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
