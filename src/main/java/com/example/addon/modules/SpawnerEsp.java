@@ -280,6 +280,16 @@ public class SpawnerEsp extends Module {
         int centerX = mc.player.blockPosition().getX() >> 4;
         int centerZ = mc.player.blockPosition().getZ() >> 4;
         int radius = Math.min(16, Math.max(1, scanRadius.get()));
+
+        // Discard detections outside the active scan area so exploring new
+        // terrain cannot grow the marker sets indefinitely.
+        positions.removeIf(pos -> Math.abs((pos.getX() >> 4) - centerX) > radius
+            || Math.abs((pos.getZ() >> 4) - centerZ) > radius);
+        synchronized (foundSpawners) {
+            foundSpawners.removeIf(spawner -> Math.abs((spawner.pos().getX() >> 4) - centerX) > radius
+                || Math.abs((spawner.pos().getZ() >> 4) - centerZ) > radius);
+        }
+
         for (int x = centerX - radius; x <= centerX + radius; x++) {
             for (int z = centerZ - radius; z <= centerZ + radius; z++) {
                 LevelChunk chunk = mc.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
