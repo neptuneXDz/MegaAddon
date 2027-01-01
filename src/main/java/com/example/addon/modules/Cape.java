@@ -12,6 +12,7 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
 
 public class Cape extends Module {
+    private int rgbUpdateTicks;
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     public final Setting<Capes> capes = sgGeneral.add(new EnumSetting.Builder<Capes>()
         .name("Cape")
