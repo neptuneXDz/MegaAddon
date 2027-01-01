@@ -35,6 +35,7 @@ import com.example.addon.modules.StunSlam;
 import com.example.addon.modules.ShieldPunish;
 import com.example.addon.modules.Companion;
 import com.example.addon.modules.GrimAura;
+import com.example.addon.modules.SmoothAim;
 import com.example.addon.modules.FightRecorder;
 import orbiter.modules.misc.AntiStaff;
 import orbiter.modules.misc.EnchCracker;
@@ -112,6 +113,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new PulseOutline());
         Modules.get().add(new OreGlow());
         Modules.get().add(new GrimAura());
+        Modules.get().add(new SmoothAim());
         Modules.get().add(new FightRecorder());
 
         // Commands
