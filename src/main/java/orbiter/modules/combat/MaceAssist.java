@@ -328,6 +328,13 @@ public class MaceAssist extends Module {
     }
 
     private LivingEntity findTarget() {
+        // In closest-target mode, keep the existing target while it remains
+        // valid and in range to avoid aim flicker between nearby entities.
+        if (targetMode.get() == TargetMode.Closest && target != null && isValidTarget(target)) {
+            double currentDistance = mc.player.getEyePosition().distanceToSqr(getAimPoint(target));
+            if (currentDistance <= range.get() * range.get()) return target;
+        }
+
         LivingEntity bestTarget = null;
         double bestScore = Double.MAX_VALUE;
 
