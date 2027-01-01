@@ -11,6 +11,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
 
 public class ChestStealer extends Module {
     private final Setting<Integer> perTick = settings.getDefaultGroup().add(new IntSetting.Builder()
@@ -35,9 +36,25 @@ public class ChestStealer extends Module {
             if (!slot.hasItem()) continue;
             hasItems = true;
             if (moved >= perTick.get()) continue;
+
+            ItemStack incoming = slot.getItem();
+            if (!hasInventorySpace(incoming)) continue;
+
             mc.gameMode.handleContainerInput(menu.containerId, slot.index, 0, ContainerInput.QUICK_MOVE, mc.player);
             moved++;
         }
         if (closeWhenEmpty.get() && !hasItems && moved == 0) mc.gui.setScreen(null);
+    }
+
+    private boolean hasInventorySpace(ItemStack incoming) {
+        if (incoming.isEmpty() || mc.player == null) return false;
+        var inventory = mc.player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack current = inventory.getItem(i);
+            if (current.isEmpty()) return true;
+            if (ItemStack.isSameItemSameComponents(current, incoming)
+                && current.getCount() < Math.min(current.getMaxStackSize(), inventory.getMaxStackSize())) return true;
+        }
+        return false;
     }
 }
