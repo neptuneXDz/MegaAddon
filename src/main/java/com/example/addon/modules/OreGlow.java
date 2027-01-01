@@ -77,7 +77,21 @@ public class OreGlow extends Module {
         .build());
 
     private final List<BlockPos> foundOres = new ArrayList<>();
-    private int ticks;
+    private final List<BlockPos> scanResults = new ArrayList<>();
+    private BlockPos scanOrigin;
+    private int scanRadius;
+    private int scanVertical;
+    private int scanCursor;
+    private int scanVolume;
+    private int ticksUntilScan;
+
+    private final Setting<Integer> blocksPerTick = sgGeneral.add(new IntSetting.Builder()
+        .name("blocks-per-tick")
+        .description("Maximum blocks checked per tick. Lower values spread scanning work over more ticks.")
+        .defaultValue(256)
+        .min(32)
+        .sliderRange(32, 1024)
+        .build());
 
     public OreGlow() {
         super(AddonTemplate.CATEGORY, "ore-glow", "Highlights selected ore blocks in nearby loaded terrain.");
@@ -85,46 +99,82 @@ public class OreGlow extends Module {
 
     @Override
     public void onActivate() {
-        ticks = 0;
         foundOres.clear();
-        scan();
+        startScan();
     }
 
     @Override
     public void onDeactivate() {
         foundOres.clear();
+        scanResults.clear();
+        scanOrigin = null;
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
         if (mc.player == null || mc.level == null) {
             foundOres.clear();
+            scanResults.clear();
+            scanOrigin = null;
             return;
         }
-        if (++ticks >= scanInterval.get()) {
-            ticks = 0;
-            scan();
+
+        if (scanOrigin == null) {
+            if (ticksUntilScan > 0) ticksUntilScan--;
+            else startScan();
+            return;
         }
+
+        processScanBatch();
     }
 
-    private void scan() {
-        foundOres.clear();
-        if (mc.player == null || mc.level == null || ores.get().isEmpty()) return;
+    private void startScan() {
+        if (mc.player == null || mc.level == null || ores.get().isEmpty()) {
+            scanOrigin = null;
+            foundOres.clear();
+            return;
+        }
 
-        BlockPos origin = mc.player.blockPosition();
-        int r = radius.get();
-        int vertical = Math.max(4, r / 2);
+        scanOrigin = mc.player.blockPosition().immutable();
+        scanRadius = radius.get();
+        scanVertical = Math.max(4, scanRadius / 2);
+        int width = scanRadius * 2 + 1;
+        int height = scanVertical * 2 + 1;
+        scanVolume = width * width * height;
+        scanCursor = 0;
+        scanResults.clear();
+    }
+
+    private void processScanBatch() {
+        int width = scanRadius * 2 + 1;
+        int plane = width * width;
+        int end = Math.min(scanVolume, scanCursor + blocksPerTick.get());
         List<Block> selected = ores.get();
+        int markerLimit = maxOres.get();
 
-        // Stop as soon as the marker cap is reached; never request or load an absent chunk.
-        for (int y = origin.getY() - vertical; y <= origin.getY() + vertical && foundOres.size() < maxOres.get(); y++) {
-            for (int x = origin.getX() - r; x <= origin.getX() + r && foundOres.size() < maxOres.get(); x++) {
-                for (int z = origin.getZ() - r; z <= origin.getZ() + r && foundOres.size() < maxOres.get(); z++) {
-                    BlockPos pos = new BlockPos(x, y, z);
-                    if (!mc.level.hasChunkAt(pos)) continue;
-                    if (selected.contains(mc.level.getBlockState(pos).getBlock())) foundOres.add(pos.immutable());
-                }
-            }
+        while (scanCursor < end && scanResults.size() < markerLimit) {
+            int index = scanCursor++;
+            int y = index / plane;
+            int remainder = index % plane;
+            int x = remainder / width;
+            int z = remainder % width;
+            BlockPos pos = new BlockPos(
+                scanOrigin.getX() - scanRadius + x,
+                scanOrigin.getY() - scanVertical + y,
+                scanOrigin.getZ() - scanRadius + z
+            );
+
+            // hasChunkAt only checks availability; it does not load missing chunks.
+            if (!mc.level.hasChunkAt(pos)) continue;
+            if (selected.contains(mc.level.getBlockState(pos).getBlock())) scanResults.add(pos);
+        }
+
+        if (scanCursor >= scanVolume || scanResults.size() >= markerLimit) {
+            foundOres.clear();
+            foundOres.addAll(scanResults);
+            scanResults.clear();
+            scanOrigin = null;
+            ticksUntilScan = scanInterval.get();
         }
     }
 
