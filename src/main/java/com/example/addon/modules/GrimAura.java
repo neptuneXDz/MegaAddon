@@ -140,13 +140,13 @@ public class GrimAura extends Module {
                     (float) queuedYaw, (float) queuedPitch) <= aimTolerance.get();
 
                 if (stillAimed && mc.player.getAttackStrengthScale(0.5f) >= 1.0f) {
-                    // Minecraft 26.3 replaced the old swing packet with PUNCH.
-                    // LocalPlayer.swing only drives the client animation here; send the
-                    // protocol PUNCH explicitly so the server receives it for this attack.
+                    // Minecraft 26.3 uses PUNCH as its hand-swing packet.
+                    // For 1.9+ packet order, send the entity interaction first,
+                    // then the hand animation packet. GrimAC tracks that post-attack PUNCH.
+                    mc.gameMode.attack(mc.player, queued);
                     mc.player.swing(InteractionHand.MAIN_HAND,
                         mc.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), false);
                     mc.getConnection().send(ServerboundPunchPacket.INSTANCE);
-                    mc.gameMode.attack(mc.player, queued);
                     queuedAttackTarget = null;
                 }
             } else {
