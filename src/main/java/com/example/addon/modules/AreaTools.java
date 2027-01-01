@@ -497,9 +497,15 @@ public class AreaTools extends Module {
         int maxY = Math.max(firstCorner.getY(), secondCorner.getY());
         int maxZ = Math.max(firstCorner.getZ(), secondCorner.getZ());
 
-        long volume = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
-        if (volume > maxAreaBlocks.get()) {
-            message("Selected area contains " + volume + " blocks; maximum-area-blocks is " + maxAreaBlocks.get() + ". Increase the limit or select a smaller area.");
+        // Convert before subtraction so extreme coordinate differences cannot overflow as ints.
+        long width = (long) maxX - minX + 1L;
+        long height = (long) maxY - minY + 1L;
+        long depth = (long) maxZ - minZ + 1L;
+        long limit = maxAreaBlocks.get();
+        if (width < 1 || height < 1 || depth < 1
+            || width > limit || height > limit || depth > limit
+            || width * height > limit || width * height * depth > limit) {
+            message("Selected area exceeds the maximum volume of " + maxAreaBlocks.get() + " blocks. Increase the limit or select a smaller area.");
             areaTooLarge = true;
             return;
         }
