@@ -14,6 +14,7 @@ import meteordevelopment.meteorclient.utils.entity.SortPriority;
 import meteordevelopment.meteorclient.utils.entity.TargetUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.util.Mth;
+import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.entity.Entity;
@@ -139,13 +140,12 @@ public class GrimAura extends Module {
                     (float) queuedYaw, (float) queuedPitch) <= aimTolerance.get();
 
                 if (stillAimed && mc.player.getAttackStrengthScale(0.5f) >= 1.0f) {
-                    // GrimAC 2.3.75 requires a main-hand animation before each
-                    // modern-protocol attack (PacketOrderB tracks this per attack).
-                    // Keep the local arm animation separate from the protocol packet.
-                    // LivingEntity.swing can decline while an animation is already active,
-                    // so send the required main-hand packet explicitly for every attack.
+                    // Minecraft 26.3 replaced the old swing packet with PUNCH.
+                    // LocalPlayer.swing only drives the client animation here; send the
+                    // protocol PUNCH explicitly so the server receives it for this attack.
                     mc.player.swing(InteractionHand.MAIN_HAND,
-                        mc.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), true);
+                        mc.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), false);
+                    mc.getConnection().send(ServerboundPunchPacket.INSTANCE);
                     mc.gameMode.attack(mc.player, queued);
                     queuedAttackTarget = null;
                 }
