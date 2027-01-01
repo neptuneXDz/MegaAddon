@@ -301,6 +301,11 @@ public class AreaTools extends Module {
             return;
         }
 
+        if (activeTarget != null && !mc.level.hasChunkAt(activeTarget)) {
+            // Keep unloaded positions queued and wait until their chunks are available.
+            activeTarget = null;
+        }
+
         if (activeTarget != null) {
             BlockState state = mc.level.getBlockState(activeTarget);
             if (state.isAir() || (skipBlockEntities.get() && mc.level.getBlockEntity(activeTarget) != null)
@@ -323,6 +328,7 @@ public class AreaTools extends Module {
         BlockPos nearest = null;
         double nearestDistance = Double.MAX_VALUE;
         for (BlockPos pos : pendingBlocks) {
+            if (!mc.level.hasChunkAt(pos)) continue;
             BlockState state = mc.level.getBlockState(pos);
             if (state.isAir() || (skipBlockEntities.get() && mc.level.getBlockEntity(pos) != null)
                 || !BlockUtils.canBreak(pos, state)) continue;
@@ -346,6 +352,7 @@ public class AreaTools extends Module {
             stopMovement();
             // Remove positions which have already become air or cannot be mined.
             pendingBlocks.removeIf(pos -> {
+                if (!mc.level.hasChunkAt(pos)) return false;
                 BlockState state = mc.level.getBlockState(pos);
                 return state.isAir() || (skipBlockEntities.get() && mc.level.getBlockEntity(pos) != null)
                     || !BlockUtils.canBreak(pos, state);
