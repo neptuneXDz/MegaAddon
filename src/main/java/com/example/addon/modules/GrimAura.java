@@ -140,7 +140,7 @@ public class GrimAura extends Module {
         double yaw = yawTo(point);
         double pitch = pitchTo(point);
         float nextYaw = rotateToward(mc.player.getYRot(), (float) yaw, turnSpeed.get().floatValue());
-        float nextPitch = rotateToward(mc.player.getXRot(), (float) pitch, (float) turnSpeed.get());
+        float nextPitch = rotateToward(mc.player.getXRot(), (float) pitch, turnSpeed.get().floatValue());
         mc.player.setYRot(nextYaw);
         mc.player.setXRot(Mth.clamp(nextPitch, -90.0f, 90.0f));
 
