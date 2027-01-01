@@ -29,6 +29,8 @@ import com.example.addon.modules.UiUtils;
 import com.example.addon.modules.ChestTracker;
 import com.example.addon.modules.AreaTools;
 import com.example.addon.modules.CombatCoach;
+import com.example.addon.modules.PulseOutline;
+import com.example.addon.modules.OreGlow;
 import com.example.addon.modules.StunSlam;
 import com.example.addon.modules.ShieldPunish;
 import com.example.addon.modules.Companion;
@@ -105,6 +107,8 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new ShieldPunish());
         Modules.get().add(new Companion());
         Modules.get().add(new CombatCoach());
+        Modules.get().add(new PulseOutline());
+        Modules.get().add(new OreGlow());
 
         // Commands
         Commands.add(new CommandExample());
