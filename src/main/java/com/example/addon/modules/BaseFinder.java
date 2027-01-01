@@ -18,6 +18,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 import java.util.HashSet;
 import java.util.List;
@@ -99,7 +101,8 @@ public class BaseFinder extends Module {
 
         for (int x = playerChunkX - radius; x <= playerChunkX + radius; x++) {
             for (int z = playerChunkZ - radius; z <= playerChunkZ + radius; z++) {
-                var chunk = mc.level.getChunk(x, z);
+                LevelChunk chunk = mc.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
+                if (chunk == null) continue;
                 int matches = 0;
 
                 for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
