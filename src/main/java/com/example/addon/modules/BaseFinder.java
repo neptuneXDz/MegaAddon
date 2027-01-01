@@ -99,13 +99,13 @@ public class BaseFinder extends Module {
 
         for (int x = playerChunkX - radius; x <= playerChunkX + radius; x++) {
             for (int z = playerChunkZ - radius; z <= playerChunkZ + radius; z++) {
-                var chunk = mc.level.getChunk(x, z);
+                LevelChunk chunk = mc.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
+                if (chunk == null) continue;
                 int matches = 0;
 
                 for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
                     if (blocks.get().contains(blockEntity.getBlockState().getBlock())) {
                         matches++;
-                        if (matches >= minimumMatches.get()) break;
                     }
                 }
 
