@@ -129,8 +129,8 @@ public class CombatCoach extends Module {
             observedDamageEvents++;
             ticksSinceActivity = 0;
             if (liveTips.get()) {
-                ChatUtils.sendMsg(Component.literal("[Combat Coach] Hit confirmed: "
-                    + String.format(java.util.Locale.ROOT, "%.1f", dealt) + " damage."));
+                ChatUtils.sendMsg(Component.literal("[Combat Coach] Opponent health decreased by "
+                    + String.format(java.util.Locale.ROOT, "%.1f", dealt) + " (observed)."));
             }
         }
         previousOpponentHealth = health;
@@ -170,14 +170,14 @@ public class CombatCoach extends Module {
         if (fightReports.get()) {
             ChatUtils.sendMsg(Component.literal("[Combat Coach] Fight vs "
                 + opponent.getName().getString() + " | Observed damage events: " + observedDamageEvents + " / " + attacks + " attacks"
-                + " | Damage dealt: " + String.format(java.util.Locale.ROOT, "%.1f", damageDealt)
-                + " | Received: " + String.format(java.util.Locale.ROOT, "%.1f", damageReceived)
+                + " | Opponent health lost: " + String.format(java.util.Locale.ROOT, "%.1f", damageDealt)
+                + " | Your health lost: " + String.format(java.util.Locale.ROOT, "%.1f", damageReceived)
                 + " | Avg. range: " + String.format(java.util.Locale.ROOT, "%.1f", averageDistance)
                 + " blocks."));
             if (unconfirmedAttacks > observedDamageEvents && liveTips.get()) {
                 ChatUtils.sendMsg(Component.literal("[Combat Coach] Many attacks had no matching observed health decrease. This is an estimate, not definitive hit detection."));
             } else if (damageReceived > damageDealt && liveTips.get()) {
-                ChatUtils.sendMsg(Component.literal("[Combat Coach] You took more damage than you dealt. Consider creating space or improving your timing."));
+                ChatUtils.sendMsg(Component.literal("[Combat Coach] Your health loss exceeded the opponent's observed health loss. Some damage may have come from other sources."));
             }
             if (averageDistance > 4.0 && liveTips.get()) {
                 ChatUtils.sendMsg(Component.literal("[Combat Coach] Your average engagement range was high. Close distance before committing to melee attacks."));
