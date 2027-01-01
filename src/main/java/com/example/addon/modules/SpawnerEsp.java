@@ -93,6 +93,12 @@ public class SpawnerEsp extends Module {
             .defaultValue(true)
             .build());
 
+    private final Setting<Boolean> chatFeedback = sgGeneral.add(new BoolSetting.Builder()
+            .name("chat-feedback")
+            .description("Announce newly detected spawners in chat.")
+            .defaultValue(true)
+            .build());
+
     private final Setting<Integer> scanRadius = sgGeneral.add(new IntSetting.Builder()
             .name("scan-radius")
             .description("Maximum chunk radius to inspect for spawners.")
@@ -351,7 +357,7 @@ public class SpawnerEsp extends Module {
     }
 
     private final void sendMsg(String name, BlockPos pos) {
-        if (!chatFeedback)
+        if (!chatFeedback.get())
             return;
 
         if (displaycoords.get()) {
