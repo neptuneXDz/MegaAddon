@@ -76,7 +76,7 @@ public class AreaTools extends Module {
 
     private final Setting<Integer> maxBuildingBlocks = sgBuilding.add(new IntSetting.Builder()
         .name("maximum-building-blocks")
-        .description("Safety limit for the hollow shell size, including floor and roof.")
+        .description("Safety limit for the full building footprint and height before generating the shell.")
         .defaultValue(8192)
         .min(1)
         .sliderRange(512, 32768)
@@ -381,9 +381,12 @@ public class AreaTools extends Module {
         long width = (long) maxX - minX + 1;
         long depth = (long) maxZ - minZ + 1;
         long height = buildingHeight.get();
-        long shellBlocks = width * depth * height;
-        if (width < 1 || depth < 1 || shellBlocks > maxBuildingBlocks.get()) {
-            message("Building area is too large (" + shellBlocks + " volume blocks). Maximum is " + maxBuildingBlocks.get() + ".");
+        long limit = maxBuildingBlocks.get();
+        boolean tooLarge = width < 1 || depth < 1 || height < 1
+            || width > limit || depth > limit || height > limit
+            || width * depth > limit || width * depth * height > limit;
+        if (tooLarge) {
+            message("Building area exceeds the maximum size of " + maxBuildingBlocks.get() + " volume blocks.");
             areaTooLarge = true;
             return;
         }
