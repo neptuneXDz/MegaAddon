@@ -101,8 +101,8 @@ public class BaseFinder extends Module {
 
         // Keep only nearby detections. This prevents old markers accumulating as
         // the player explores and avoids rendering candidate chunks far away.
-        detected.removeIf(pos -> Math.abs(pos.x - playerChunkX) > radius
-            || Math.abs(pos.z - playerChunkZ) > radius);
+        detected.removeIf(pos -> Math.abs(pos.getX() - playerChunkX) > radius
+            || Math.abs(pos.getZ() - playerChunkZ) > radius);
 
         for (int x = playerChunkX - radius; x <= playerChunkX + radius; x++) {
             for (int z = playerChunkZ - radius; z <= playerChunkZ + radius; z++) {
