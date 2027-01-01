@@ -39,6 +39,19 @@ public class SpawnerEsp extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     private final SettingGroup sgRender = settings.createGroup("Render");
 
+    private final Setting<Integer> scanRadius = sgGeneral.add(new IntSetting.Builder()
+            .name("scan-radius")
+            .description("Chunk radius to inspect for spawners. Only already-loaded chunks are checked.")
+            .defaultValue(6).min(1).sliderRange(1, 16).build());
+
+    private final Setting<Integer> scanInterval = sgGeneral.add(new IntSetting.Builder()
+            .name("scan-interval")
+            .description("Ticks between scans. Higher values reduce client workload.")
+            .defaultValue(20).min(1).sliderRange(1, 100).build());
+
+    private int scanTicks;
+
+
     private final Setting<Boolean> findZombie = sgGeneral.add(new BoolSetting.Builder()
             .name("find-zombie-spawners")
             .description("Will search for zombie spawners")
@@ -242,12 +255,14 @@ public class SpawnerEsp extends Module {
     public void onDeactivate() {
         foundSpawners.clear();
         positions.clear();
+        scanTicks = 0;
     }
 
     @EventHandler
     private void onGameLeft(GameLeftEvent event) {
         foundSpawners.clear();
         positions.clear();
+        scanTicks = 0;
     }
 
     @EventHandler
@@ -257,7 +272,9 @@ public class SpawnerEsp extends Module {
         // Inspect only already-loaded chunks in a bounded area.
         int centerX = mc.player.blockPosition().getX() >> 4;
         int centerZ = mc.player.blockPosition().getZ() >> 4;
-        int radius = Math.min(32, Math.max(1, renderDistance.get()));
+        if (++scanTicks < scanInterval.get()) return;
+        scanTicks = 0;
+        int radius = scanRadius.get();
         for (int x = centerX - radius; x <= centerX + radius; x++) {
             for (int z = centerZ - radius; z <= centerZ + radius; z++) {
                 LevelChunk chunk = mc.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false);
