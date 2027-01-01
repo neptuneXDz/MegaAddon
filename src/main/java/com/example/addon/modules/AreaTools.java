@@ -74,6 +74,15 @@ public class AreaTools extends Module {
         .visible(() -> mode.get() == Mode.Building && autoRepair.get())
         .build());
 
+    private final Setting<Integer> maxBuildingBlocks = sgBuilding.add(new IntSetting.Builder()
+        .name("maximum-building-blocks")
+        .description("Safety limit for the hollow shell size, including floor and roof.")
+        .defaultValue(8192)
+        .min(1)
+        .sliderRange(512, 32768)
+        .visible(() -> mode.get() == Mode.Building)
+        .build());
+
     private final Setting<Integer> buildingHeight = sgBuilding.add(new IntSetting.Builder()
         .name("height")
         .description("Height of the hollow box, including its floor and roof.")
@@ -165,6 +174,7 @@ public class AreaTools extends Module {
     private boolean autoDigPrepared;
     private boolean areaTooLarge;
     private boolean movementCaptured;
+    private Mode lastMode;
     private boolean wasUp, wasDown, wasLeft, wasRight, wasSprint, wasJump;
 
     public AreaTools() {
@@ -178,12 +188,14 @@ public class AreaTools extends Module {
         secondCorner = null;
         pendingBlocks.clear();
         buildingBlocks.clear();
+        areaTooLarge = false;
         waitingForBuildingBlocks = false;
         buildCompleteNotified = false;
         buildScanTicks = 0;
         activeTarget = null;
         autoDigPrepared = false;
         areaTooLarge = false;
+        lastMode = mode.get();
         selectArea.set(true);
         message("Right-click the first corner, then left-click the second corner.");
     }
@@ -255,6 +267,24 @@ public class AreaTools extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
+        if (mode.get() != lastMode) {
+            stopMovement();
+            if (mc.gameMode != null && activeTarget != null) mc.gameMode.stopDestroyBlock();
+            activeTarget = null;
+            pendingBlocks.clear();
+            buildingBlocks.clear();
+            autoDigPrepared = false;
+            areaTooLarge = false;
+            waitingForBuildingBlocks = false;
+            buildCompleteNotified = false;
+            buildScanTicks = 0;
+            lastMode = mode.get();
+            if (hasSelection() && mc.level != null) {
+                if (lastMode == Mode.AutoDig) prepareAutoDig();
+                else if (lastMode == Mode.Building) prepareBuilding();
+                else message("Grief Detection is monitoring block placements and breaks in this area.");
+            }
+        }
         if (mode.get() == Mode.Building) {
             onBuildingTick();
             return;
@@ -348,6 +378,15 @@ public class AreaTools extends Module {
         int maxZ = Math.max(firstCorner.getZ(), secondCorner.getZ());
         int baseY = Math.min(firstCorner.getY(), secondCorner.getY());
         int topY = baseY + buildingHeight.get() - 1;
+        long width = (long) maxX - minX + 1;
+        long depth = (long) maxZ - minZ + 1;
+        long height = buildingHeight.get();
+        long shellBlocks = width * depth * height;
+        if (width < 1 || depth < 1 || shellBlocks > maxBuildingBlocks.get()) {
+            message("Building area is too large (" + shellBlocks + " volume blocks). Maximum is " + maxBuildingBlocks.get() + ".");
+            areaTooLarge = true;
+            return;
+        }
 
         // Build the floor, four walls and roof of a hollow rectangular shell.
         for (int y = baseY; y <= topY; y++) {
@@ -363,7 +402,7 @@ public class AreaTools extends Module {
     }
 
     private void onBuildingTick() {
-        if (!hasSelection() || mc.player == null || mc.level == null) return;
+        if (!hasSelection() || mc.player == null || mc.level == null || areaTooLarge) return;
 
         // Never overwrite existing solid blocks; only place into missing/replacable shell positions.
         buildingBlocks.removeIf(pos -> !mc.level.getBlockState(pos).canBeReplaced());
