@@ -170,6 +170,7 @@ public class AreaTools extends Module {
     private boolean waitingForBuildingBlocks;
     private boolean buildCompleteNotified;
     private int buildScanTicks;
+    private int buildingCursor;
     private BlockPos activeTarget;
     private boolean autoDigPrepared;
     private boolean areaTooLarge;
@@ -192,6 +193,7 @@ public class AreaTools extends Module {
         waitingForBuildingBlocks = false;
         buildCompleteNotified = false;
         buildScanTicks = 0;
+        buildingCursor = 0;
         activeTarget = null;
         autoDigPrepared = false;
         areaTooLarge = false;
@@ -278,6 +280,7 @@ public class AreaTools extends Module {
             waitingForBuildingBlocks = false;
             buildCompleteNotified = false;
             buildScanTicks = 0;
+            buildingCursor = 0;
             lastMode = mode.get();
             if (hasSelection() && mc.level != null) {
                 if (lastMode == Mode.AutoDig) prepareAutoDig();
@@ -370,6 +373,7 @@ public class AreaTools extends Module {
         waitingForBuildingBlocks = false;
         buildCompleteNotified = false;
         buildScanTicks = 0;
+        buildingCursor = 0;
         if (!hasSelection() || mc.level == null) return;
 
         int minX = Math.min(firstCorner.getX(), secondCorner.getX());
@@ -437,16 +441,22 @@ public class AreaTools extends Module {
         }
         waitingForBuildingBlocks = false;
 
-        // Try several queued positions so unsupported positions do not prevent supported ones from being placed.
-        int attempts = Math.min(buildingBlocks.size(), 24);
-        for (int i = 0; i < attempts; i++) {
-            BlockPos pos = buildingBlocks.get(i);
+        // Rotate through the queue so unsupported positions at the front cannot starve later blocks.
+        int size = buildingBlocks.size();
+        if (size == 0) return;
+        buildingCursor = Math.floorMod(buildingCursor, size);
+        int attempts = Math.min(size, 24);
+        for (int checked = 0; checked < attempts; checked++) {
+            int index = (buildingCursor + checked) % size;
+            BlockPos pos = buildingBlocks.get(index);
             if (!BlockUtils.canPlaceBlock(pos, true, blockFor(blockSlot))) continue;
             if (BlockUtils.place(pos, blockSlot, false, 0)) {
-                buildingBlocks.remove(i);
+                buildingBlocks.remove(index);
+                buildingCursor = buildingBlocks.isEmpty() ? 0 : index % buildingBlocks.size();
                 return;
             }
         }
+        buildingCursor = (buildingCursor + attempts) % size;
     }
 
     private void scanMissingBuildingBlocks() {
