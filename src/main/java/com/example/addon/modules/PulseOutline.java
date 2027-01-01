@@ -46,9 +46,10 @@ public class PulseOutline extends Module {
         if (mc.player == null || mc.level == null) return;
 
         double pulse = (Math.sin(System.nanoTime() / 1_000_000_000.0 * speed.get() * Math.PI * 2.0) + 1.0) * 0.5;
-        int alpha = (int) (145 + pulse * 110);
         SettingColor base = color.get();
-        SettingColor animated = new SettingColor(base.r, base.g, base.b, Math.min(255, alpha));
+        // Preserve the user's configured opacity while applying the breathing pulse.
+        int alpha = (int) (base.a * (0.55 + pulse * 0.45));
+        SettingColor animated = new SettingColor(base.r, base.g, base.b, Math.max(0, Math.min(255, alpha)));
         AABB box = mc.player.getBoundingBox().inflate(thickness.get());
 
         event.renderer.box(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ,
