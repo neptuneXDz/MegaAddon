@@ -18,6 +18,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
+import java.util.UUID;
 import orbiter.compat.EntityCompat;
 import orbiter.systems.combat.CombatEngine;
 import orbiter.systems.combat.CombatRequest;
@@ -47,6 +48,7 @@ public class ElytraTarget extends Module {
         .name("mace-attack-delay").description("Minimum ticks between mace attacks.").defaultValue(10).range(1, 40).sliderRange(1, 40).visible(maceOnApproach::get).build());
 
     private int ticks;
+    private UUID currentTargetId;
     private int originalSlot = -1;
     private long lastMaceAttackTick = -1000;
 
@@ -57,6 +59,7 @@ public class ElytraTarget extends Module {
     @Override
     public void onDeactivate() {
         ticks = 0;
+        currentTargetId = null;
         restoreSelectedSlot();
     }
 
@@ -107,13 +110,23 @@ public class ElytraTarget extends Module {
     }
 
     private Player findTarget() {
+        double radiusSq = radius.get() * radius.get();
+
+        // Keep the current target while it remains valid and in range. This
+        // prevents rapid target switching when two players are similarly close.
+        if (currentTargetId != null) {
+            for (Player player : mc.level.players()) {
+                if (!player.getUUID().equals(currentTargetId)) continue;
+                if (isValidTarget(player) && mc.player.distanceToSqr(player) <= radiusSq) return player;
+                currentTargetId = null;
+                break;
+            }
+        }
+
         Player bestTarget = null;
-        double best = radius.get() * radius.get();
-
+        double best = radiusSq;
         for (Player player : mc.level.players()) {
-            if (player == mc.player || !player.isAlive() || player.isSpectator()) continue;
-            if (!targetFriends.get() && !Friends.get().shouldAttack(player)) continue;
-
+            if (!isValidTarget(player)) continue;
             double distance = mc.player.distanceToSqr(player);
             if (distance < best) {
                 best = distance;
@@ -121,7 +134,13 @@ public class ElytraTarget extends Module {
             }
         }
 
+        currentTargetId = bestTarget == null ? null : bestTarget.getUUID();
         return bestTarget;
+    }
+
+    private boolean isValidTarget(Player player) {
+        if (player == null || player == mc.player || !player.isAlive() || player.isSpectator()) return false;
+        return targetFriends.get() || Friends.get().shouldAttack(player);
     }
 
     private Vec3 predictedTargetPosition(Player target) {
