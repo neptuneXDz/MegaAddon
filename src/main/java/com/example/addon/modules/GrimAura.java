@@ -139,10 +139,11 @@ public class GrimAura extends Module {
                     (float) queuedYaw, (float) queuedPitch) <= aimTolerance.get();
 
                 if (stillAimed && mc.player.getAttackStrengthScale(0.5f) >= 1.0f) {
-                    mc.gameMode.attack(mc.player, queued);
-                    // Modern GrimAC expects the main-hand animation after the attack.
+                    // GrimAC 2.3.75 requires a main-hand animation before each
+                    // modern-protocol attack (PacketOrderB tracks this per attack).
                     mc.player.swing(InteractionHand.MAIN_HAND,
                         mc.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), true);
+                    mc.gameMode.attack(mc.player, queued);
                     queuedAttackTarget = null;
                 }
             } else {
