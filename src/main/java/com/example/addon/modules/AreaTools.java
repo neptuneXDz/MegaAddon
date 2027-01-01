@@ -116,6 +116,8 @@ public class AreaTools extends Module {
     private BlockPos activeTarget;
     private boolean autoDigPrepared;
     private boolean areaTooLarge;
+    private boolean movementCaptured;
+    private boolean wasUp, wasDown, wasLeft, wasRight, wasSprint, wasJump;
 
     public AreaTools() {
         super(AddonTemplate.CATEGORY, "area-tools",
@@ -311,6 +313,7 @@ public class AreaTools extends Module {
         double dz = pos.getZ() + 0.5 - mc.player.getZ();
         float desiredYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
         rotateToward(desiredYaw, targetPitch(pos));
+        captureMovementKeys();
         mc.options.keyUp.setDown(true);
         mc.options.keyDown.setDown(false);
         mc.options.keyLeft.setDown(false);
@@ -342,14 +345,26 @@ public class AreaTools extends Module {
         mc.player.setXRot(Mth.clamp(mc.player.getXRot() + Mth.clamp(pitchDelta, -maxTurn, maxTurn), -90.0f, 90.0f));
     }
 
+    private void captureMovementKeys() {
+        if (movementCaptured || mc.options == null) return;
+        wasUp = mc.options.keyUp.isDown();
+        wasDown = mc.options.keyDown.isDown();
+        wasLeft = mc.options.keyLeft.isDown();
+        wasRight = mc.options.keyRight.isDown();
+        wasSprint = mc.options.keySprint.isDown();
+        wasJump = mc.options.keyJump.isDown();
+        movementCaptured = true;
+    }
+
     private void stopMovement() {
-        if (mc.options == null) return;
-        mc.options.keyUp.setDown(false);
-        mc.options.keyDown.setDown(false);
-        mc.options.keyLeft.setDown(false);
-        mc.options.keyRight.setDown(false);
-        mc.options.keySprint.setDown(false);
-        mc.options.keyJump.setDown(false);
+        if (!movementCaptured || mc.options == null) return;
+        mc.options.keyUp.setDown(wasUp);
+        mc.options.keyDown.setDown(wasDown);
+        mc.options.keyLeft.setDown(wasLeft);
+        mc.options.keyRight.setDown(wasRight);
+        mc.options.keySprint.setDown(wasSprint);
+        mc.options.keyJump.setDown(wasJump);
+        movementCaptured = false;
     }
 
     private boolean inReach(BlockPos pos) {
