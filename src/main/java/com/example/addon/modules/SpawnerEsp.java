@@ -320,31 +320,50 @@ public class SpawnerEsp extends Module {
             }
 
             if (monster != null) {
-                positions.add(pos);
-                if (monster.contains("zombie") && findZombie.get()) {
-                    sendMsg("zombie", pos);
-                    foundSpawners.add(new FoundSpawner(SpawnerType.Zombie, pos));
-                } else if (monster.contains("skeleton") && findSkeleton.get()) {
-                    sendMsg("skeleton", pos);
-                    foundSpawners.add(new FoundSpawner(SpawnerType.Skeleton, pos));
-                } else if (monster.contains("cave_spider") && findCaveSpider.get()) {
-                    sendMsg("cave spider", pos);
-                    foundSpawners.add(new FoundSpawner(SpawnerType.CaveSpider, pos));
-                } else if (monster.contains(":spider") && findSpider.get()) {
-                    foundSpawners.add(new FoundSpawner(SpawnerType.Spider, pos));
-                    sendMsg("spider", pos);
-                } else if (monster.contains("silverfish") && findSilverfish.get()) {
-                    sendMsg("silverfish", pos);
-                    foundSpawners.add(new FoundSpawner(SpawnerType.Silverfish, pos));
-                } else if (monster.contains("blaze") && findBlaze.get()) {
-                    sendMsg("blaze", pos);
-                    foundSpawners.add(new FoundSpawner(SpawnerType.Blaze, pos));
-                } else if (monster.contains("magma") && findMagma.get()) {
-                    sendMsg("magma", pos);
-                    foundSpawners.add(new FoundSpawner(SpawnerType.Magma, pos));
-                } else {
-                    if (!findDungeon.get())
-                        continue;
+                if (monster.contains("zombie")) {
+                    positions.add(pos);
+                    if (findZombie.get()) {
+                        sendMsg("zombie", pos);
+                        foundSpawners.add(new FoundSpawner(SpawnerType.Zombie, pos));
+                    }
+                } else if (monster.contains("skeleton")) {
+                    positions.add(pos);
+                    if (findSkeleton.get()) {
+                        sendMsg("skeleton", pos);
+                        foundSpawners.add(new FoundSpawner(SpawnerType.Skeleton, pos));
+                    }
+                } else if (monster.contains("cave_spider")) {
+                    positions.add(pos);
+                    if (findCaveSpider.get()) {
+                        sendMsg("cave spider", pos);
+                        foundSpawners.add(new FoundSpawner(SpawnerType.CaveSpider, pos));
+                    }
+                } else if (monster.contains(":spider")) {
+                    positions.add(pos);
+                    if (findSpider.get()) {
+                        sendMsg("spider", pos);
+                        foundSpawners.add(new FoundSpawner(SpawnerType.Spider, pos));
+                    }
+                } else if (monster.contains("silverfish")) {
+                    positions.add(pos);
+                    if (findSilverfish.get()) {
+                        sendMsg("silverfish", pos);
+                        foundSpawners.add(new FoundSpawner(SpawnerType.Silverfish, pos));
+                    }
+                } else if (monster.contains("blaze")) {
+                    positions.add(pos);
+                    if (findBlaze.get()) {
+                        sendMsg("blaze", pos);
+                        foundSpawners.add(new FoundSpawner(SpawnerType.Blaze, pos));
+                    }
+                } else if (monster.contains("magma")) {
+                    positions.add(pos);
+                    if (findMagma.get()) {
+                        sendMsg("magma", pos);
+                        foundSpawners.add(new FoundSpawner(SpawnerType.Magma, pos));
+                    }
+                } else if (findDungeon.get()) {
+                    positions.add(pos);
                     sendMsg("dungeon", pos);
                     foundSpawners.add(new FoundSpawner(SpawnerType.Dungeon, pos));
                 }
