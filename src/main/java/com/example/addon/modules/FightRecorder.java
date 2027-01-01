@@ -228,29 +228,82 @@ public class FightRecorder extends Module {
         Frame a = replayFrames.get(first);
         Frame b = replayFrames.get(second);
 
+        double playerYaw = lerpAngle(a.playerYaw, b.playerYaw, delta) + (float) Math.toDegrees(replayYawRadians);
+        double opponentYaw = lerpAngle(a.opponentYaw, b.opponentYaw, delta) + (float) Math.toDegrees(replayYawRadians);
+        double playerPitch = lerp(a.playerPitch, b.playerPitch, delta);
+        double opponentPitch = lerp(a.opponentPitch, b.opponentPitch, delta);
+        boolean playerAttack = b.opponentHealth < a.opponentHealth;
+        boolean opponentAttack = b.playerHealth < a.playerHealth;
+
         if (showPlayerGhost.get()) {
-            renderReplayGhost(event, lerp(a.playerX, b.playerX, delta), lerp(a.playerY, b.playerY, delta),
-                lerp(a.playerZ, b.playerZ, delta), playerSide.get(), playerLine.get());
+            renderReplayMannequin(event, lerp(a.playerX, b.playerX, delta), lerp(a.playerY, b.playerY, delta),
+                lerp(a.playerZ, b.playerZ, delta), playerYaw, playerPitch, playerAttack, playerSide.get(), playerLine.get());
         }
         if (showOpponentGhost.get()) {
-            renderReplayGhost(event, lerp(a.opponentX, b.opponentX, delta), lerp(a.opponentY, b.opponentY, delta),
-                lerp(a.opponentZ, b.opponentZ, delta), opponentSide.get(), opponentLine.get());
+            renderReplayMannequin(event, lerp(a.opponentX, b.opponentX, delta), lerp(a.opponentY, b.opponentY, delta),
+                lerp(a.opponentZ, b.opponentZ, delta), opponentYaw, opponentPitch, opponentAttack, opponentSide.get(), opponentLine.get());
         }
     }
 
-    private void renderReplayGhost(Render3DEvent event, double recordedX, double recordedY, double recordedZ,
-                                   SettingColor side, SettingColor line) {
-        // Rotate the saved fight to the direction the player was facing when playback was started,
-        // then place the recording's first player position exactly four blocks ahead of them.
-        double dx = recordedX - replayFrames.get(0).playerX;
-        double dz = recordedZ - replayFrames.get(0).playerZ;
+    private double lerpAngle(double from, double to, double delta) {
+        double difference = ((to - from + 540.0) % 360.0) - 180.0;
+        return from + difference * delta;
+    }
+
+    /**
+     * Draws a lightweight articulated Minecraft-style mannequin from cuboids.
+     * All geometry is local to the replay, so no fake entities are added to the world.
+     */
+    private void renderReplayMannequin(Render3DEvent event, double recordedX, double recordedY, double recordedZ,
+                                       double recordedYaw, double recordedPitch, boolean attackPose,
+                                       SettingColor side, SettingColor line) {
+        Frame first = replayFrames.get(0);
+        double dx = recordedX - first.playerX;
+        double dz = recordedZ - first.playerZ;
         double cos = Math.cos(replayYawRadians);
         double sin = Math.sin(replayYawRadians);
         double x = replayAnchorX + dx * cos - dz * sin;
         double z = replayAnchorZ + dx * sin + dz * cos;
-        double y = replayAnchorY + (recordedY - replayFrames.get(0).playerY);
+        double y = replayAnchorY + (recordedY - first.playerY);
 
-        event.renderer.box(x - 0.30, y, z - 0.30, x + 0.30, y + 1.80, z + 0.30,
+        double yaw = Math.toRadians(recordedYaw);
+        double walk = Math.min(1.0, Math.hypot(dx, dz) * 2.0);
+        double stride = Math.sin(replayTick * 0.42) * 0.32 * walk;
+        double armSwing = attackPose ? -0.72 : stride * 0.65;
+        double pitch = Math.toRadians(recordedPitch);
+        SettingColor detail = new SettingColor(
+            Math.max(0, side.r - 25), Math.max(0, side.g - 25), Math.max(0, side.b - 25), side.a
+        );
+
+        // Head and torso.
+        mannequinPart(event, x, y, z, yaw, 0, 1.55, 0, 0.25, 0.25, 0.25, side, line);
+        mannequinPart(event, x, y, z, yaw, 0, 1.05, 0, 0.30, 0.45, 0.16, detail, line);
+
+        // Arms: an attack pose is inferred from a recorded health decrease on the target.
+        mannequinPart(event, x, y, z, yaw, -0.23, 1.10, 0.02 + armSwing * 0.12,
+            0.12, 0.42, 0.13, side, line);
+        mannequinPart(event, x, y, z, yaw, 0.23, 1.10, 0.02 - armSwing * 0.12,
+            0.12, 0.42, 0.13, side, line);
+
+        // Legs use opposite phases to create a simple walking cycle.
+        mannequinPart(event, x, y, z, yaw, -0.09, 0.40, stride * 0.22,
+            0.14, 0.48, 0.15, detail, line);
+        mannequinPart(event, x, y, z, yaw, 0.09, 0.40, -stride * 0.22,
+            0.14, 0.48, 0.15, detail, line);
+    }
+
+    private void mannequinPart(Render3DEvent event, double x, double y, double z, double yaw,
+                               double localX, double localY, double localZ,
+                               double width, double height, double depth,
+                               SettingColor side, SettingColor line) {
+        double cos = Math.cos(yaw);
+        double sin = Math.sin(yaw);
+        double centerX = x + localX * cos - localZ * sin;
+        double centerZ = z + localX * sin + localZ * cos;
+        double halfX = (Math.abs(cos) * width + Math.abs(sin) * depth) * 0.5;
+        double halfZ = (Math.abs(sin) * width + Math.abs(cos) * depth) * 0.5;
+        event.renderer.box(centerX - halfX, y + localY - height * 0.5, centerZ - halfZ,
+            centerX + halfX, y + localY + height * 0.5, centerZ + halfZ,
             side, line, ShapeMode.Both, 0);
     }
 
