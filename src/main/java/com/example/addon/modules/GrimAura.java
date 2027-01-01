@@ -13,7 +13,6 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.entity.SortPriority;
 import meteordevelopment.meteorclient.utils.entity.TargetUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -146,8 +145,7 @@ public class GrimAura extends Module {
                     // LivingEntity.swing can decline while an animation is already active,
                     // so send the required main-hand packet explicitly for every attack.
                     mc.player.swing(InteractionHand.MAIN_HAND,
-                        mc.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), false);
-                    mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                        mc.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), true);
                     mc.gameMode.attack(mc.player, queued);
                     queuedAttackTarget = null;
                 }
