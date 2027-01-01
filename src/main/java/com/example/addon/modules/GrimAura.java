@@ -15,6 +15,7 @@ import meteordevelopment.meteorclient.utils.entity.TargetUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Animal;
@@ -140,7 +141,8 @@ public class GrimAura extends Module {
                 if (stillAimed && mc.player.getAttackStrengthScale(0.5f) >= 1.0f) {
                     mc.gameMode.attack(mc.player, queued);
                     // Modern GrimAC expects the main-hand animation after the attack.
-                    mc.player.swing(InteractionHand.MAIN_HAND);
+                    mc.player.swing(InteractionHand.MAIN_HAND,
+                        mc.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), true);
                     queuedAttackTarget = null;
                 }
             } else {
