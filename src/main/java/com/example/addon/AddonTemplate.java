@@ -119,6 +119,7 @@ public class AddonTemplate extends MeteorAddon {
     @Override
     public void onRegisterCategories() {
         Modules.registerCategory(CATEGORY);
+        Modules.registerCategory(COMBAT_TRAIN);
     }
 
     @Override
