@@ -196,7 +196,7 @@ public class CombatCoach extends Module {
         damageDealt = 0;
         damageReceived = 0;
         attacks = 0;
-        landedHits = 0;
+        observedDamageEvents = 0;
         ticksSinceActivity = 0;
         ticksSinceAttack = 0;
         distanceTotal = 0;
