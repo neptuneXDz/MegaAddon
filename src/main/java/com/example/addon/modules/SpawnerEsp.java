@@ -302,72 +302,60 @@ public class SpawnerEsp extends Module {
         List<BlockEntity> blockEntities = new ArrayList<>(chunk.getBlockEntities().values());
 
         for (BlockEntity blockEntity : blockEntities) {
-            if (!(blockEntity instanceof SpawnerBlockEntity))
-                continue;
+            if (!(blockEntity instanceof SpawnerBlockEntity)) continue;
 
             SpawnerBlockEntity spawner = (SpawnerBlockEntity) blockEntity;
             BlockPos pos = spawner.getBlockPos();
+            if (positions.contains(pos)) continue;
 
-            if (positions.contains(pos))
-                continue;
-
-            String monster = null;
-            // BaseSpawner's spawn-data field is private in current Minecraft.
-            // Use the public display-entity accessor to read the configured mob.
             var displayEntity = spawner.getSpawner().getOrCreateDisplayEntity(mc.level, pos);
-            if (displayEntity != null) {
-                monster = net.minecraft.world.entity.EntityType.getKey(displayEntity.getType()).toString();
+            if (displayEntity == null) continue;
+
+            String monster = net.minecraft.world.entity.EntityType.getKey(displayEntity.getType()).toString();
+            SpawnerType type;
+            String label;
+            boolean enabled;
+
+            if (monster.contains("zombie")) {
+                type = SpawnerType.Zombie;
+                label = "zombie";
+                enabled = findZombie.get();
+            } else if (monster.contains("skeleton")) {
+                type = SpawnerType.Skeleton;
+                label = "skeleton";
+                enabled = findSkeleton.get();
+            } else if (monster.contains("cave_spider")) {
+                type = SpawnerType.CaveSpider;
+                label = "cave spider";
+                enabled = findCaveSpider.get();
+            } else if (monster.contains(":spider")) {
+                type = SpawnerType.Spider;
+                label = "spider";
+                enabled = findSpider.get();
+            } else if (monster.contains("silverfish")) {
+                type = SpawnerType.Silverfish;
+                label = "silverfish";
+                enabled = findSilverfish.get();
+            } else if (monster.contains("blaze")) {
+                type = SpawnerType.Blaze;
+                label = "blaze";
+                enabled = findBlaze.get();
+            } else if (monster.contains("magma")) {
+                type = SpawnerType.Magma;
+                label = "magma";
+                enabled = findMagma.get();
+            } else {
+                type = SpawnerType.Dungeon;
+                label = "dungeon";
+                enabled = findDungeon.get();
             }
 
-            if (monster != null) {
-                if (monster.contains("zombie")) {
-                    positions.add(pos);
-                    if (findZombie.get()) {
-                        sendMsg("zombie", pos);
-                        foundSpawners.add(new FoundSpawner(SpawnerType.Zombie, pos));
-                    }
-                } else if (monster.contains("skeleton")) {
-                    positions.add(pos);
-                    if (findSkeleton.get()) {
-                        sendMsg("skeleton", pos);
-                        foundSpawners.add(new FoundSpawner(SpawnerType.Skeleton, pos));
-                    }
-                } else if (monster.contains("cave_spider")) {
-                    positions.add(pos);
-                    if (findCaveSpider.get()) {
-                        sendMsg("cave spider", pos);
-                        foundSpawners.add(new FoundSpawner(SpawnerType.CaveSpider, pos));
-                    }
-                } else if (monster.contains(":spider")) {
-                    positions.add(pos);
-                    if (findSpider.get()) {
-                        sendMsg("spider", pos);
-                        foundSpawners.add(new FoundSpawner(SpawnerType.Spider, pos));
-                    }
-                } else if (monster.contains("silverfish")) {
-                    positions.add(pos);
-                    if (findSilverfish.get()) {
-                        sendMsg("silverfish", pos);
-                        foundSpawners.add(new FoundSpawner(SpawnerType.Silverfish, pos));
-                    }
-                } else if (monster.contains("blaze")) {
-                    positions.add(pos);
-                    if (findBlaze.get()) {
-                        sendMsg("blaze", pos);
-                        foundSpawners.add(new FoundSpawner(SpawnerType.Blaze, pos));
-                    }
-                } else if (monster.contains("magma")) {
-                    positions.add(pos);
-                    if (findMagma.get()) {
-                        sendMsg("magma", pos);
-                        foundSpawners.add(new FoundSpawner(SpawnerType.Magma, pos));
-                    }
-                } else if (findDungeon.get()) {
-                    positions.add(pos);
-                    sendMsg("dungeon", pos);
-                    foundSpawners.add(new FoundSpawner(SpawnerType.Dungeon, pos));
-                }
-            }
+            // Only mark a position as scanned when its category is enabled.
+            // This lets users toggle filters while the module is active.
+            if (!enabled) continue;
+            positions.add(pos);
+            sendMsg(label, pos);
+            foundSpawners.add(new FoundSpawner(type, pos));
         }
     }
 
