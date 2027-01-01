@@ -28,6 +28,7 @@ import com.example.addon.modules.EventlessFly;
 import com.example.addon.modules.UiUtils;
 import com.example.addon.modules.ChestTracker;
 import com.example.addon.modules.AreaTools;
+import com.example.addon.modules.CombatCoach;
 import com.example.addon.modules.StunSlam;
 import com.example.addon.modules.ShieldPunish;
 import com.example.addon.modules.Companion;
@@ -55,6 +56,7 @@ import org.slf4j.Logger;
 public class AddonTemplate extends MeteorAddon {
     public static final Logger LOG = LogUtils.getLogger();
     public static final Category CATEGORY = new Category("MegaAddon");
+    public static final Category COMBAT_TRAIN = new Category("Combat Train");
     public static final HudGroup HUD_GROUP = new HudGroup("MegaAddon");
 
     @Override
@@ -102,6 +104,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new StunSlam());
         Modules.get().add(new ShieldPunish());
         Modules.get().add(new Companion());
+        Modules.get().add(new CombatCoach());
 
         // Commands
         Commands.add(new CommandExample());
