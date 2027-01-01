@@ -22,10 +22,10 @@ public class ChunkBorders extends Module {
 
     private final Setting<Integer> range = sgGeneral.add(new IntSetting.Builder()
             .name("chunk-radius")
-            .description("How many chunks around the current chunk to render borders.")
+            .description("How many chunks around the current chunk to render borders. Capped at 8 for performance.")
             .defaultValue(1)
             .min(0)
-            .sliderRange(0, 32)
+            .sliderRange(0, 8)
             .build());
 
     // Render
@@ -88,7 +88,7 @@ public class ChunkBorders extends Module {
             return;
 
         ChunkPos center = ChunkPos.containing(mc.player.blockPosition());
-        int r = range.get();
+        int r = Math.min(8, Math.max(0, range.get()));
 
         double y;
         switch (renderPosition.get()) {
