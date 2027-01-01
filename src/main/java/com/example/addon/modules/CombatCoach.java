@@ -12,7 +12,6 @@ import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 
 /**
  * Observes manually initiated fights and reports basic combat performance.
@@ -156,6 +155,11 @@ public class CombatCoach extends Module {
         ticksSinceAttack = 0;
         distanceTotal = 0;
         distanceSamples = 0;
+        attackIntervalSamples = 0;
+        attackIntervalMin = Integer.MAX_VALUE;
+        attackIntervalMax = 0;
+        tickDistanceTotal = 0;
+        tickDistanceSamples = 0;
     }
 
     private void finishFight() {
