@@ -30,7 +30,7 @@ public class CombatCoach extends Module {
 
     private final Setting<Boolean> liveTips = sgGeneral.add(new BoolSetting.Builder()
         .name("live-tips")
-        .description("Show short feedback when an attack appears to miss or land.")
+        .description("Show cautious feedback based on observed health changes and attack timing.")
         .defaultValue(false)
         .build());
 
@@ -46,7 +46,7 @@ public class CombatCoach extends Module {
     private float damageDealt;
     private float damageReceived;
     private int attacks;
-    private int landedHits;
+    private int observedDamageEvents;
     private int ticksSinceActivity;
     private int ticksSinceAttack;
     private double distanceTotal;
@@ -59,7 +59,7 @@ public class CombatCoach extends Module {
 
     public CombatCoach() {
         super(AddonTemplate.COMBAT_TRAIN, "combat-coach",
-            "Analyses your manually played fights and gives lightweight performance feedback.");
+            "Analyses manually initiated fights using observed health changes and attack timing; damage events are estimates, not definitive hit detection.");
     }
 
     @Override
@@ -126,7 +126,7 @@ public class CombatCoach extends Module {
         if (health < previousOpponentHealth) {
             float dealt = previousOpponentHealth - health;
             damageDealt += dealt;
-            landedHits++;
+            observedDamageEvents++;
             ticksSinceActivity = 0;
             if (liveTips.get()) {
                 ChatUtils.sendMsg(Component.literal("[Combat Coach] Hit confirmed: "
@@ -150,7 +150,7 @@ public class CombatCoach extends Module {
         damageDealt = 0;
         damageReceived = 0;
         attacks = 0;
-        landedHits = 0;
+        observedDamageEvents = 0;
         ticksSinceActivity = 0;
         ticksSinceAttack = 0;
         distanceTotal = 0;
@@ -164,20 +164,18 @@ public class CombatCoach extends Module {
 
     private void finishFight() {
         if (opponent == null || attacks == 0) return;
-        int missed = Math.max(0, attacks - landedHits);
-        double accuracy = attacks == 0 ? 0 : landedHits * 100.0 / attacks;
+        int unconfirmedAttacks = Math.max(0, attacks - observedDamageEvents);
         double averageDistance = distanceSamples == 0 ? 0 : distanceTotal / distanceSamples;
 
         if (fightReports.get()) {
             ChatUtils.sendMsg(Component.literal("[Combat Coach] Fight vs "
-                + opponent.getName().getString() + " | Hits: " + landedHits + "/" + attacks
-                + " (" + String.format(java.util.Locale.ROOT, "%.0f", accuracy) + "%)"
+                + opponent.getName().getString() + " | Observed damage events: " + observedDamageEvents + " / " + attacks + " attacks"
                 + " | Damage dealt: " + String.format(java.util.Locale.ROOT, "%.1f", damageDealt)
                 + " | Received: " + String.format(java.util.Locale.ROOT, "%.1f", damageReceived)
                 + " | Avg. range: " + String.format(java.util.Locale.ROOT, "%.1f", averageDistance)
                 + " blocks."));
-            if (missed > landedHits && liveTips.get()) {
-                ChatUtils.sendMsg(Component.literal("[Combat Coach] Many swings did not register. Try staying within reach and timing attacks after cooldown."));
+            if (unconfirmedAttacks > observedDamageEvents && liveTips.get()) {
+                ChatUtils.sendMsg(Component.literal("[Combat Coach] Many attacks had no matching observed health decrease. This is an estimate, not definitive hit detection."));
             } else if (damageReceived > damageDealt && liveTips.get()) {
                 ChatUtils.sendMsg(Component.literal("[Combat Coach] You took more damage than you dealt. Consider creating space or improving your timing."));
             }
