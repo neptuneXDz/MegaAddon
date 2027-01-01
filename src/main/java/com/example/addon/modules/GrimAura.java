@@ -95,6 +95,7 @@ public class GrimAura extends Module {
     );
 
     private LivingEntity target;
+    private LivingEntity queuedAttackTarget;
     private int targetAge;
     private boolean aimedThisTick;
 
@@ -106,6 +107,7 @@ public class GrimAura extends Module {
     @Override
     public void onActivate() {
         target = null;
+        queuedAttackTarget = null;
         targetAge = 0;
         aimedThisTick = false;
     }
@@ -121,6 +123,29 @@ public class GrimAura extends Module {
         if (mc.player == null || mc.level == null || mc.gameMode == null) {
             resetTarget();
             return;
+        }
+
+        // Use the rotation sent during the previous client tick. Attacking in Pre
+        // keeps the interaction before this tick's movement packet.
+        if (queuedAttackTarget != null) {
+            LivingEntity queued = queuedAttackTarget;
+            if (isValidTarget(queued) && distanceTo(queued) <= range.get()
+                && (!requireLineOfSight.get() || mc.player.hasLineOfSight(queued))) {
+                Vec3 queuedPoint = aimPoint(queued);
+                double queuedYaw = yawTo(queuedPoint);
+                double queuedPitch = pitchTo(queuedPoint);
+                boolean stillAimed = angularDistance(mc.player.getYRot(), mc.player.getXRot(),
+                    (float) queuedYaw, (float) queuedPitch) <= aimTolerance.get();
+
+                if (stillAimed && mc.player.getAttackStrengthScale(0.5f) >= 1.0f) {
+                    mc.gameMode.attack(mc.player, queued);
+                    // Modern GrimAC expects the main-hand animation after the attack.
+                    mc.player.swing(InteractionHand.MAIN_HAND);
+                    queuedAttackTarget = null;
+                }
+            } else {
+                queuedAttackTarget = null;
+            }
         }
 
         LivingEntity next = findTarget();
@@ -145,20 +170,7 @@ public class GrimAura extends Module {
         mc.player.setXRot(Mth.clamp(nextPitch, -90.0f, 90.0f));
 
         aimedThisTick = angularDistance(nextYaw, nextPitch, (float) yaw, (float) pitch) <= aimTolerance.get();
-    }
-
-    @EventHandler
-    private void onTickPost(TickEvent.Post event) {
-        if (!aimedThisTick || !isValidTarget(target) || mc.player == null || mc.gameMode == null) return;
-        if (distanceTo(target) > range.get()) return;
-        if (requireLineOfSight.get() && !mc.player.hasLineOfSight(target)) return;
-
-        // Respect vanilla attack cooldown and use the ordinary game-mode attack path.
-        if (mc.player.getAttackStrengthScale(0.5f) < 1.0f) return;
-
-        Entity attackTarget = target;
-        mc.gameMode.attack(mc.player, attackTarget);
-        // The vanilla game-mode attack path handles the normal attack interaction.
+        queuedAttackTarget = aimedThisTick ? target : null;
     }
 
     private LivingEntity findTarget() {
