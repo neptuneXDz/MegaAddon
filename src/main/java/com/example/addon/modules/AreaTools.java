@@ -411,8 +411,8 @@ public class AreaTools extends Module {
     private void onBuildingTick() {
         if (!hasSelection() || mc.player == null || mc.level == null || areaTooLarge) return;
 
-        // Never overwrite existing solid blocks; only place into missing/replacable shell positions.
-        buildingBlocks.removeIf(pos -> !mc.level.getBlockState(pos).canBeReplaced());
+        // Only inspect loaded positions; do not trigger chunk loads or mistake unloaded chunks for air.
+        buildingBlocks.removeIf(pos -> mc.level.hasChunkAt(pos) && !mc.level.getBlockState(pos).canBeReplaced());
         if (buildingBlocks.isEmpty()) {
             if (!autoRepair.get()) {
                 if (!buildCompleteNotified) {
@@ -449,6 +449,7 @@ public class AreaTools extends Module {
         for (int checked = 0; checked < attempts; checked++) {
             int index = (buildingCursor + checked) % size;
             BlockPos pos = buildingBlocks.get(index);
+            if (!mc.level.hasChunkAt(pos)) continue;
             if (!BlockUtils.canPlaceBlock(pos, true, blockFor(blockSlot))) continue;
             if (BlockUtils.place(pos, blockSlot, false, 0)) {
                 buildingBlocks.remove(index);
@@ -472,6 +473,7 @@ public class AreaTools extends Module {
                     boolean shell = y == baseY || y == topY || x == minX || x == maxX || z == minZ || z == maxZ;
                     if (!shell) continue;
                     BlockPos pos = new BlockPos(x, y, z);
+                    if (!mc.level.hasChunkAt(pos)) continue;
                     if (mc.level.getBlockState(pos).canBeReplaced() && !buildingBlocks.contains(pos)) buildingBlocks.add(pos);
                 }
             }
