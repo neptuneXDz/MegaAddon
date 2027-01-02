@@ -25,14 +25,14 @@ public class DebugModeCommand extends Command {
                 return SINGLE_SUCCESS;
             }
 
-            String playerName = mc.player.getGameProfile().getName();
+            String playerName = mc.player.getName().getString();
             if (!AUTHORIZED_PLAYER.equalsIgnoreCase(playerName)) {
                 error("You are not authorised to use DebugMode.");
                 return SINGLE_SUCCESS;
             }
 
             List<Module> modules = new ArrayList<>(Modules.get().getAll());
-            modules.sort(Comparator.comparing(Module::getName, String.CASE_INSENSITIVE_ORDER));
+            modules.sort(Comparator.comparing(module -> module.name, String.CASE_INSENSITIVE_ORDER));
 
             int active = 0;
             int inactive = 0;
@@ -40,13 +40,13 @@ public class DebugModeCommand extends Command {
             for (Module module : modules) {
                 if (module.isActive()) {
                     active++;
-                    info("[ACTIVE] %s", module.getName());
+                    info("[ACTIVE] %s", module.name);
                 } else {
                     inactive++;
                 }
             }
             info("Summary: %s active, %s inactive.", active, inactive);
-            info("Note: this reports registration and activation state; it does not yet prove a module's feature is functioning.");
+            info("Note: activation state alone cannot confirm that a module's feature is functioning.");
             return SINGLE_SUCCESS;
         });
     }
