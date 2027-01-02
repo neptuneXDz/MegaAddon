@@ -37,6 +37,7 @@ import com.example.addon.modules.Companion;
 import com.example.addon.modules.GrimAura;
 import com.example.addon.modules.SmoothAim;
 import com.example.addon.modules.FightRecorder;
+import com.example.addon.modules.GrimBridge;
 import orbiter.modules.misc.AntiStaff;
 import orbiter.modules.misc.EnchCracker;
 import orbiter.modules.misc.ItemStealer;
@@ -115,6 +116,7 @@ public class AddonTemplate extends MeteorAddon {
         Modules.get().add(new GrimAura());
         Modules.get().add(new SmoothAim());
         Modules.get().add(new FightRecorder());
+        Modules.get().add(new GrimBridge());
 
         // Commands
         Commands.add(new CommandExample());
