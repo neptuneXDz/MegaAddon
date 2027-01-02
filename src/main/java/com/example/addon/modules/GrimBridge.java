@@ -78,7 +78,7 @@ public class GrimBridge extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.player == null || mc.level == null || mc.gameMode == null || mc.screen != null) return;
+        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
         if (onlyWhileMoving.get() && !isMoving()) return;
         if (requireGround.get() && !mc.player.onGround()) return;
 
