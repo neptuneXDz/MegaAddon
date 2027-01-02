@@ -10,12 +10,10 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
@@ -30,6 +28,15 @@ public class GrimBridge extends Module {
         .name("auto-switch")
         .description("Switch to a usable block in the hotbar when needed.")
         .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Integer> predictionTicks = sgGeneral.add(new IntSetting.Builder()
+        .name("prediction-ticks")
+        .description("How far ahead to project horizontal movement when selecting a bridge block.")
+        .defaultValue(3)
+        .range(1, 8)
+        .sliderRange(1, 6)
         .build()
     );
 
@@ -86,8 +93,7 @@ public class GrimBridge extends Module {
             return;
         }
 
-        Direction forward = getForwardDirection();
-        BlockPos target = mc.player.blockPosition().below().relative(forward);
+        BlockPos target = getPredictedTarget();
         if (!mc.level.getBlockState(target).canBeReplaced()) return;
 
         // Use only the real face currently targeted by the player's crosshair.
@@ -125,9 +131,8 @@ public class GrimBridge extends Module {
         return !stack.isEmpty() && stack.getItem() instanceof BlockItem;
     }
 
-    private Direction getForwardDirection() {
-        // Follow the actual movement input, not just camera yaw. This matters
-        // when strafing or bridging diagonally while the camera is turned.
+    private BlockPos getPredictedTarget() {
+        // Transform movement input into world-space horizontal direction.
         double forward = (mc.options.keyUp.isDown() ? 1 : 0)
             - (mc.options.keyDown.isDown() ? 1 : 0);
         double right = (mc.options.keyRight.isDown() ? 1 : 0)
@@ -138,16 +143,26 @@ public class GrimBridge extends Module {
         double x = right * Math.cos(radians) - forward * Math.sin(radians);
         double z = right * Math.sin(radians) + forward * Math.cos(radians);
 
-        // If movement keys are not available (e.g. externally driven motion),
-        // use horizontal velocity as a fallback.
+        // Fall back to horizontal velocity when movement is externally driven.
         if (Math.abs(x) + Math.abs(z) < 0.01) {
             x = mc.player.getDeltaMovement().x;
             z = mc.player.getDeltaMovement().z;
         }
 
-        return Math.abs(x) > Math.abs(z)
-            ? (x > 0 ? Direction.EAST : Direction.WEST)
-            : (z > 0 ? Direction.SOUTH : Direction.NORTH);
+        // Project a few ticks ahead. The projected cell naturally handles
+        // diagonal paths instead of snapping to one cardinal neighbour.
+        double speed = Math.sqrt(x * x + z * z);
+        if (speed > 0.0001) {
+            double distance = Math.max(0.12, speed) * predictionTicks.get();
+            x = x / speed * distance;
+            z = z / speed * distance;
+        }
+
+        return new BlockPos(
+            (int) Math.floor(mc.player.getX() + x),
+            mc.player.blockPosition().getY() - 1,
+            (int) Math.floor(mc.player.getZ() + z)
+        );
     }
 
     private boolean isMoving() {
