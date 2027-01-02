@@ -1,6 +1,7 @@
 package com.example.addon;
 
 import com.example.addon.commands.CommandExample;
+import com.example.addon.commands.DebugModeCommand;
 import com.example.addon.hud.HudExample;
 import com.example.addon.modules.ModuleExample;
 import com.example.addon.modules.FancyChat;
@@ -120,6 +121,7 @@ public class AddonTemplate extends MeteorAddon {
 
         // Commands
         Commands.add(new CommandExample());
+        Commands.add(new DebugModeCommand());
         Commands.add(new EnchCrackCommand());
         Commands.add(new GivePresetItemsCommand());
         Commands.add(new ItemStealerCommand());
