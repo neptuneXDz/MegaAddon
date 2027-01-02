@@ -126,10 +126,25 @@ public class GrimBridge extends Module {
     }
 
     private Direction getForwardDirection() {
+        // Follow the actual movement input, not just camera yaw. This matters
+        // when strafing or bridging diagonally while the camera is turned.
+        double forward = (mc.options.keyUp.isDown() ? 1 : 0)
+            - (mc.options.keyDown.isDown() ? 1 : 0);
+        double right = (mc.options.keyRight.isDown() ? 1 : 0)
+            - (mc.options.keyLeft.isDown() ? 1 : 0);
+
         float yaw = mc.player.getYRot();
         double radians = Math.toRadians(yaw);
-        double x = -Math.sin(radians);
-        double z = Math.cos(radians);
+        double x = right * Math.cos(radians) - forward * Math.sin(radians);
+        double z = right * Math.sin(radians) + forward * Math.cos(radians);
+
+        // If movement keys are not available (e.g. externally driven motion),
+        // use horizontal velocity as a fallback.
+        if (Math.abs(x) + Math.abs(z) < 0.01) {
+            x = mc.player.getDeltaMovement().x;
+            z = mc.player.getDeltaMovement().z;
+        }
+
         return Math.abs(x) > Math.abs(z)
             ? (x > 0 ? Direction.EAST : Direction.WEST)
             : (z > 0 ? Direction.SOUTH : Direction.NORTH);
